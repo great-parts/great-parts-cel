@@ -3,7 +3,7 @@ module github.com/great-parts/great-parts-cel/eng/oracle
 go 1.27.4
 
 require (
-	cel.dev/cel-go v0.33.4
+	cel.dev/cel-go v0.33.5
 	cel.dev/expr v0.25.1
 	google.golang.org/genproto/googleapis/api v0.0.0-20240826202546-f6391c0de4c7
 	google.golang.org/protobuf v1.36.10
