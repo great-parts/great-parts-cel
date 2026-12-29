@@ -168,7 +168,7 @@ public static class EngCodes
     /// <summary>There is no successful long run against cel-go on the commit of the release tag.</summary>
     public const string Eng904 = "ENG904";
 
-    /// <summary>The pinned commit of cel-spec does not include a commit of master that is older than 6 weeks on the day of the release.</summary>
+    /// <summary>A pinned commit of cel-conformance or of cel-spec does not include a commit of its main branch that is older than 6 weeks on the day of the release.</summary>
     public const string Eng905 = "ENG905";
 
     /// <summary>In the release 1.0.0 an entry of the skip list of the cel-spec suite has no reference to the language definition or to a minimal case.</summary>

@@ -7,7 +7,8 @@
 // suite are read, so a log with the lines of both suites gives the report of the one that is asked for. The commit file holds the full
 // SHA of the commit of the data on its first line: tests/cel-spec/COMMIT (the main branch of cel-expr/cel-conformance), or
 // tests/cel-policy/VERSION (the main branch of cel-expr/cel-policy), whose second line is the date. The cel-spec suite takes the protos
-// of the language from another repository, cel-expr/cel-spec: --language-commit-file, only for that suite, names the commit of it.
+// of the language from another repository, cel-expr/cel-spec: --language-commit-file (tests/cel-spec/LANGUAGE_COMMIT), only for that
+// suite, names the commit of it.
 // The directory gets <stamp>/report.json and <stamp>/report.md, the stamp being the date and the time of the report in UTC
 // (yyyy-MM-ddTHHmmssZ). The workflow publish-report.yml writes the directory to the branch. No npm dependencies.
 

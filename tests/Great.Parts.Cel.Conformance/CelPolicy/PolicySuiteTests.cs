@@ -7,8 +7,8 @@ namespace Great.Parts.Cel.Conformance.CelPolicy;
 // The CEL Policy suite on the library (docs/design/conformance.md, "CEL Policy suite").
 public sealed class PolicySuiteTests
 {
-    // The number of the tests of tests.yaml of the 41 categories of the bundles at the pinned commit; a lost case shows up here.
-    private const int CaseCount = 91;
+    // The number of the tests of tests.yaml of the 43 categories of the bundles at the pinned commit; a lost case shows up here.
+    private const int CaseCount = 96;
 
     // The directories of the copy with a tests.yaml at the pinned commit, in ordinal order; a category that a new commit adds or removes
     // shows up here, and the list is written to be changed together with the commit.
@@ -33,6 +33,7 @@ public sealed class PolicySuiteTests
         "compile_errors/duplicate_variable",
         "compile_errors/import",
         "compile_errors/incompatible_outputs",
+        "compile_errors/multiline_blank_lines",
         "compile_errors/syntax",
         "compile_errors/undeclared_reference",
         "compile_errors/unreachable",
@@ -41,6 +42,7 @@ public sealed class PolicySuiteTests
         "first_match_nested_aggregate",
         "k8s",
         "limits",
+        "multiline_blank_lines",
         "nested_rule",
         "nested_rule2",
         "nested_rule3",
@@ -64,14 +66,14 @@ public sealed class PolicySuiteTests
     [Fact]
     public void Source_IsTheShortShaOfThePinnedCommit()
     {
-        Assert.Equal("8e4cf0378e3f0d3406b537afbcc6f59562652ad6", PolicySuite.Commit);
-        Assert.Equal("cel-policy 8e4cf03", PolicySuite.Source);
+        Assert.Equal("c9096805335aac458c113c4450cf86602e7fd81f", PolicySuite.Commit);
+        Assert.Equal("cel-policy c909680", PolicySuite.Source);
     }
 
     [Fact]
     public void Categories_AreTheDirectoriesWithTests()
     {
-        Assert.Equal(41, PolicySuite.Categories.Count);
+        Assert.Equal(43, PolicySuite.Categories.Count);
         Assert.Equal(PinnedCategories, PolicySuite.Categories);
     }
 

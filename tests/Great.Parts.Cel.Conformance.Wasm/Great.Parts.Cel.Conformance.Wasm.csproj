@@ -94,7 +94,7 @@
   <!--
     Data of the suite, embedded as in the suite project: every item is an embedded resource named by its path from the repository
     root, with forward slashes; a text file is embedded as it is and, encoded by protoc, as <path without extension>.binpb.
-    The cases are those of tests/simple/testdata of the pinned cel-spec commit; the regression corpus is not run here.
+    The cases are those of tests/simple/testdata of the pinned cel-conformance commit; the regression corpus is not run here.
   -->
   <PropertyGroup>
     <!-- Per target framework and configuration, so that the builds of the two targets never write the same file. -->
@@ -107,7 +107,7 @@
                   RepoPath="$([MSBuild]::MakeRelative('$(CelRepoRoot)', '%(FullPath)').Replace('\', '/'))"
                   BinaryRepoPath="$([System.IO.Path]::ChangeExtension($([MSBuild]::MakeRelative('$(CelRepoRoot)', '%(FullPath)').Replace('\', '/')), '.binpb'))"
                   EncodedPath="$(CelSpecObj)$([MSBuild]::MakeRelative('$(CelRepoRoot)', '%(FullPath)').Replace('\', '/').Replace('/', '__')).binpb" />
-    <CelSuiteFile Include="../Great.Parts.Cel.Conformance/CelSpec/skips.md;../cel-spec/COMMIT"
+    <CelSuiteFile Include="../Great.Parts.Cel.Conformance/CelSpec/skips.md;../cel-spec/COMMIT;../cel-spec/LANGUAGE_COMMIT"
                   RepoPath="$([MSBuild]::MakeRelative('$(CelRepoRoot)', '%(FullPath)').Replace('\', '/'))" />
     <!-- The CEL Policy suite: the YAML files of the categories, the version of the copy and the skip list, as in the suite project. -->
     <CelPolicyFile Include="../cel-policy/**/policy.yaml;../cel-policy/**/config.yaml;../cel-policy/**/tests.yaml;../cel-policy/VERSION;../Great.Parts.Cel.Conformance/CelPolicy/skips.md"

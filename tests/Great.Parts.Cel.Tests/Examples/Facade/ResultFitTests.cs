@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using Great.Parts.Cel.Declarations;
 using Great.Parts.Cel.Diagnostics;
 using Great.Parts.Cel.Types;
 using Great.Parts.Cel.Values;
@@ -10,9 +11,10 @@ namespace Great.Parts.Cel.Tests.Examples.Facade;
 
 // A list result for T = IReadOnlyList<long>. Whether it is a lazy view or a copy follows from the static
 // type of the root, CelProgram<T>.ResultType, not from the expected type: list(dyn) to long can fail, so ld
-// is copied, and its string element is ResultConversion; list(int) to long cannot fail, so x + y is a lazy
-// view. A static type is no guarantee of the value: with x of type list(int) bound to [1] and y of type dyn
-// bound to ['a'], x + y has the type list(int) and the value [1, 'a'], as in cel-go v0.33.4. So the value is
+// is copied, and its string element is ResultConversion; list(int) to long cannot fail, so like(x, x + y) is a
+// lazy view. A static type is no guarantee of the value: like(A, dyn) -> A of the application gives its second
+// argument the type of its first, so with x of type list(int) bound to [1] and y of type dyn bound to ['a'],
+// like(x, x + y) has the type list(int) and the value [1, 'a']. So the value is
 // checked against ResultType at any depth before the view; a mismatch is ResultConversion naming the type
 // with the element that does not fit. The check and the copy come after the evaluation and are not charged.
 // The place is the root.
@@ -23,6 +25,10 @@ public sealed class ResultFitTests
         .AddVariable("x", CelType.ListOf(CelType.Int))
         .AddVariable("y", CelType.Dyn)
         .AddVariable("ld", CelType.ListOf(CelType.Dyn))
+        .AddFunction(new CelFunctionDecl(
+            "like",
+            CelOverloadDecl.Global("like_any", [CelType.TypeParameter("A"), CelType.Dyn], CelType.TypeParameter("A"))))
+        .AddFunctionImplementation("like_any", arguments => arguments[1])
         .Build()
         .GetEnvironmentOrThrow();
 
@@ -37,8 +43,8 @@ public sealed class ResultFitTests
 
     [Theory]
     [Trait("Requirement", "F-4")]
-    [InlineData("x + y", 2)]
-    [InlineData("[1] + dyn(['a'])", 4)]
+    [InlineData("like(x, x + y)", 4)]
+    [InlineData("like([0], [1, 'a'])", 4)]
     public void ValueThatDoesNotFitTheResultType_IsResultConversionBeforeALazyView(string expression, int offset)
     {
         CelError error = Assert.Single(Run<IReadOnlyList<long>>(expression, Bindings(Strings("a")), null).Errors);
@@ -53,14 +59,14 @@ public sealed class ResultFitTests
     [Fact]
     public void ValueThatFits_IsALazyView()
     {
-        Assert.Equal(new long[] { 1, 2 }, Run<IReadOnlyList<long>>("x + y", Bindings(Ints(2)), null).GetValueOrThrow());
+        Assert.Equal(new long[] { 1, 2 }, Run<IReadOnlyList<long>>("like(x, x + y)", Bindings(Ints(2)), null).GetValueOrThrow());
     }
 
     // For T = CelValue the value is returned as it is.
     [Fact]
     public void ValueForCelValue_IsTheListAsItIs()
     {
-        Assert.True(Run<CelValue>("x + y", Bindings(Strings("a")), null).GetValueOrThrow().TryGetList(out CelList? list));
+        Assert.True(Run<CelValue>("like(x, x + y)", Bindings(Strings("a")), null).GetValueOrThrow().TryGetList(out CelList? list));
         Assert.Equal(2, list.Count);
         Assert.True(list[0].TryGetInt64(out long first));
         Assert.Equal(1L, first);

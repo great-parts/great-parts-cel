@@ -184,7 +184,7 @@ public sealed class ParseStructureTests
         Assert.Equal(CelErrorStage.Parse, error.Stage);
     }
 
-    // A block scalar is the lines of the document from the line after the key while they are indented deeper than the key.
+    // A block scalar is the lines of the document from the line after the key while they are blank or indented deeper than the key.
     [Fact]
     public void BlockScalar_IsTheLinesOfTheDocumentWithOneSegmentAtTheStartOfTheFirstLine()
     {
@@ -196,16 +196,6 @@ public sealed class ParseStructureTests
         CelSourceSegment segment = Assert.Single(output.Segments);
         Assert.Equal(0, segment.ExpressionOffset);
         Assert.Equal(("p.yaml", 4, 1, Text.IndexOf("        a +", System.StringComparison.Ordinal)), (segment.DocumentLocation.SourceName, segment.DocumentLocation.Line, segment.DocumentLocation.Column, segment.DocumentLocation.Offset));
-    }
-
-    [Fact]
-    public void BlockScalar_StopsAtAnEmptyLine()
-    {
-        const string Text = "rule:\n  match:\n    - output: |\n        a\n\n        b";
-
-        PolicyString output = Document(Text).Rule!.Matches[0].Output!;
-
-        Assert.Equal("        a", output.Text);
     }
 
     [Fact]

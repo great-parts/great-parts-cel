@@ -16,7 +16,7 @@ public sealed class SkipListTests
     private const string CorpusPath = "tests/Great.Parts.Cel.Conformance/Regression/skips.md";
     private const string RegistryPath = "tests/Great.Parts.Cel.Conformance/Regression/known-differences.md";
     private const string Commit = "3dd8162270505540492e4198a35717c173e1506a";
-    private const string Langdef = "https://github.com/google/cel-spec/blob/3dd8162270505540492e4198a35717c173e1506a/doc/langdef.md#";
+    private const string Langdef = "https://github.com/cel-expr/cel-spec/blob/3dd8162270505540492e4198a35717c173e1506a/doc/langdef.md#";
     private const string Signature = "add_int64(int, int) we-error";
 
     private const string CelSpecTop = """
@@ -45,7 +45,7 @@ public sealed class SkipListTests
     [Fact]
     public void PinnedCelSpecList_HasNoFindingAndEveryEntryInEveryCell()
     {
-        string commit = EmbeddedData.ReadText("tests/cel-spec/COMMIT").Trim();
+        string commit = EmbeddedData.ReadText("tests/cel-spec/LANGUAGE_COMMIT").Trim();
 
         SkipList list = SkipList.ReadCelSpec(CelSpecPath, EmbeddedData.ReadText(CelSpecPath), commit);
 
@@ -230,8 +230,8 @@ public sealed class SkipListTests
         | zeta/b/c | * * * | Reason. | | https://github.com/google/cel-go/issues/12 | => entry 'zeta/b/c': the issue 'https://github.com/google/cel-go/issues/12' is not a link https://github.com/great-parts/great-parts-cel/issues/<number>
         | zeta/b/c | * * * | Reason. | | #12 | => entry 'zeta/b/c': the issue '#12' is not a link https://github.com/great-parts/great-parts-cel/issues/<number>
         | zeta/b/c | * * * | Reason. | | https://github.com/great-parts/great-parts-cel/issues/12a | => entry 'zeta/b/c': the issue 'https://github.com/great-parts/great-parts-cel/issues/12a' is not a link https://github.com/great-parts/great-parts-cel/issues/<number>
-        | zeta/b/c | * * * | Reason. | https://github.com/google/cel-spec/blob/0000000000000000000000000000000000000000/doc/langdef.md#macros | | => entry 'zeta/b/c': the reference has the link 'https://github.com/google/cel-spec/blob/0000000000000000000000000000000000000000/doc/langdef.md#macros', which is not {Langdef}<section>
-        | zeta/b/c | * * * | Reason. | https://github.com/google/cel-spec/blob/3dd8162270505540492e4198a35717c173e1506a/doc/intro.md#macros | | => entry 'zeta/b/c': the reference has the link 'https://github.com/google/cel-spec/blob/3dd8162270505540492e4198a35717c173e1506a/doc/intro.md#macros', which is not {Langdef}<section>
+        | zeta/b/c | * * * | Reason. | https://github.com/cel-expr/cel-spec/blob/0000000000000000000000000000000000000000/doc/langdef.md#macros | | => entry 'zeta/b/c': the reference has the link 'https://github.com/cel-expr/cel-spec/blob/0000000000000000000000000000000000000000/doc/langdef.md#macros', which is not {Langdef}<section>
+        | zeta/b/c | * * * | Reason. | https://github.com/cel-expr/cel-spec/blob/3dd8162270505540492e4198a35717c173e1506a/doc/intro.md#macros | | => entry 'zeta/b/c': the reference has the link 'https://github.com/cel-expr/cel-spec/blob/3dd8162270505540492e4198a35717c173e1506a/doc/intro.md#macros', which is not {Langdef}<section>
         | zeta/b/c | * * * | Reason. | {Langdef} | | => entry 'zeta/b/c': the reference has the link '{Langdef}', which is not {Langdef}<section>
         | zeta/b/c | * * * | Reason. | {Langdef}Macros | | => entry 'zeta/b/c': the reference has the link '{Langdef}Macros', which is not {Langdef}<section>
         | zeta/b/c | * * * | Reason. | Minimal case: see http://example.com/case for the data. | | => entry 'zeta/b/c': the reference has the link 'http://example.com/case', which is not {Langdef}<section>

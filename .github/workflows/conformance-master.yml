@@ -51,10 +51,9 @@ jobs:
           global-json-file: global.json
           dotnet-version: 10.0.x
 
-      # The last commits of the two repositories, without the history. The data of the pinned commit is replaced file for file as
-      # tests/cel-spec/ holds it. From cel-conformance: tests/simple/testdata, the .proto files of the test messages and of the suite
-      # format, LICENSE and COMMIT, which names the commit of cel-conformance. From cel-spec: the .proto files of the language
-      # (proto/cel/expr) and doc/langdef.md; its commit goes to the report only.
+      # The last commits of the two repositories, without the history. The script replaces the data of tests/cel-spec/ with that of those
+      # commits, as it does when the pinned commits are moved: the test files and the protos of the test messages from cel-conformance,
+      # the protos of the language and doc/langdef.md from cel-spec, and the files COMMIT and LANGUAGE_COMMIT that name the two commits.
       - name: Take the data of the cel-spec suite
         run: |
           set -eu
@@ -62,18 +61,8 @@ jobs:
           language="$RUNNER_TEMP/cel-spec"
           git clone --depth 1 --branch main https://github.com/cel-expr/cel-conformance.git "$data"
           git clone --depth 1 --branch master https://github.com/cel-expr/cel-spec.git "$language"
-          spec=tests/cel-spec
-          rm -rf "$spec/tests" "$spec/proto" "$spec/doc" "$spec/LICENSE" "$spec/COMMIT"
-          mkdir -p "$spec/tests/simple" "$spec/doc"
-          cp -R "$data/tests/simple/testdata" "$spec/tests/simple/testdata"
-          cp -R "$language/proto" "$spec/proto"
-          cp -R "$data/proto/." "$spec/proto/"
-          cp "$language/doc/langdef.md" "$spec/doc/langdef.md"
-          cp "$data/LICENSE" "$spec/LICENSE"
-          git -C "$data" rev-parse HEAD > "$spec/COMMIT"
-          git -C "$language" rev-parse HEAD > "$RUNNER_TEMP/cel-spec-commit"
-          echo "cel-conformance $(git -C "$data" rev-parse --short=7 HEAD), cel-spec $(git -C "$language" rev-parse --short=7 HEAD)"
-          find "$spec/tests/simple/testdata" -name '*.textproto' | wc -l
+          node .github/scripts/take-cel-spec-data.mjs --data "$data" --language "$language"
+          find tests/cel-spec/tests/simple/testdata -name '*.textproto' | wc -l
 
       # The skip list of the pinned commit relates to that commit only: the list of the run has the table and no entries.
       - name: Empty the skip list
@@ -134,10 +123,10 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # The log of the suite and the data of the run give the report. tests/cel-spec/COMMIT names the full commit of cel-conformance, the
-      # file of the run temporary directory that of cel-spec.
+      # The log of the suite and the data of the run give the report. tests/cel-spec/COMMIT names the full commit of cel-conformance,
+      # tests/cel-spec/LANGUAGE_COMMIT that of cel-spec.
       - name: Report
-        run: node .github/scripts/conformance-report.mjs --log "$RUNNER_TEMP/conformance-master.txt" --commit-file tests/cel-spec/COMMIT --language-commit-file "$RUNNER_TEMP/cel-spec-commit" --output report
+        run: node .github/scripts/conformance-report.mjs --log "$RUNNER_TEMP/conformance-master.txt" --commit-file tests/cel-spec/COMMIT --language-commit-file tests/cel-spec/LANGUAGE_COMMIT --output report
 
       - name: Report (artifact)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

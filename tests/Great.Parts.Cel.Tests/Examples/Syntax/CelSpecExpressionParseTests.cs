@@ -6,7 +6,7 @@ namespace Great.Parts.Cel.Tests.Examples.Syntax;
 
 // Every expression of the cel-spec test files basic and plumbing parses into the syntax tree.
 // The expressions are copied letter for letter from tests/cel-spec/tests/simple/testdata/basic.textproto
-// and plumbing.textproto of the pinned cel-spec commit, after the escapes of the text format are
+// and plumbing.textproto of the pinned cel-conformance commit, after the escapes of the text format are
 // decoded. The expected values of the cases are checked by the suite runner, not here.
 [Trait("Requirement", "F-1")]
 public sealed class CelSpecExpressionParseTests

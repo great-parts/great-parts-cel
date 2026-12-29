@@ -12,7 +12,7 @@ namespace Great.Parts.Cel.Conformance;
 
 /// <summary>
 /// The cel-spec suite and the CEL Policy suite on browser-wasm. It runs every case of <c>tests/simple/testdata</c> of the pinned commit
-/// of cel-spec and every test of the categories of the pinned commit of cel-policy on the library, as the suite project does, in the cell
+/// of cel-conformance and every test of the categories of the pinned commit of cel-policy on the library, as the suite project does, in the cell
 /// of the run (<c>jit, browser-wasm</c> and the target of the build), and prints the summary line of each suite, the skipped cases of the
 /// cell with their reasons and the findings. Then it checks the database of the system without zones (<see cref="SystemZones"/>) and runs
 /// the control example of asynchronous evaluation (<see cref="AsyncControl"/>). The exit code is 0 when there is no finding with the
@@ -37,7 +37,7 @@ internal static class Program
         DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
         SuiteResult celSpec = CelSpecSuite.Run(new LibraryEvaluator(), cell);
         Console.WriteLine(celSpec.Summary(CelSpecSuite.Source, today));
-        Skipped(cell, CelSpecSkipList, SkipList.ReadCelSpec(CelSpecSkipList, EmbeddedData.ReadText(CelSpecSkipList), CelSpecSuite.Commit));
+        Skipped(cell, CelSpecSkipList, SkipList.ReadCelSpec(CelSpecSkipList, EmbeddedData.ReadText(CelSpecSkipList), CelSpecSuite.LanguageCommit));
 
         SuiteResult policy = PolicySuite.Run(cell);
         Console.WriteLine(policy.Summary(PolicySuite.Source, today));

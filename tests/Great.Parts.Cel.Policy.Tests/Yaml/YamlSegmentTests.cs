@@ -39,6 +39,17 @@ public sealed class YamlSegmentTests
     }
 
     [Fact]
+    public void LiteralBlockWithALineOfSpaces_HasItsNextSegmentAtTheNextLineOfContent()
+    {
+        const string Text = "a: |\n    x\n  \n    y\n";
+
+        YamlScalar value = ValueOfKeyA(Text);
+
+        Assert.Equal("x\n\ny\n", value.Value);
+        Assert.Equal([(0, 9), (3, 18)], value.Segments.Select(s => (s.ValueOffset, s.DocumentOffset)).ToArray());
+    }
+
+    [Fact]
     public void LineEndingCarriageReturnLineFeed_ShiftsTheDocumentOffsetByOnePerLine()
     {
         const string Text = "a: b\r\n  c";
@@ -183,7 +194,8 @@ public sealed class YamlSegmentTests
             text.Append("  ").Append(Join(random, SpaceSeparators)).Append(eol);
             if (random.Next(4) == 0)
             {
-                text.Append(eol);
+                // An empty line, or one with a space less than the indentation.
+                text.Append(' ', random.Next(2)).Append(eol);
             }
         }
 

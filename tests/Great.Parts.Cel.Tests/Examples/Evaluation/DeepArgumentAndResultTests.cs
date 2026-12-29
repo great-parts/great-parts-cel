@@ -10,9 +10,10 @@ using Xunit;
 namespace Great.Parts.Cel.Tests.Examples.Evaluation;
 
 // A static type is no guarantee of the value: gradual type checking lets a dyn value into a position whose
-// type a type parameter, bound by another argument, gives. x + y, with x of type list(int) bound to [1] and
-// y of type dyn bound to ['a'], has the type list(int) and the value [1, 'a'], and ([1] + y)[1] the type int
-// and the value 'a', as in cel-go v0.33.4. So:
+// type a type parameter, bound by another argument, gives. like(A, dyn) -> A of the application returns its
+// second argument with the type of its first: like(x, [1] + y), with x of type list(int) bound to [1] and y of
+// type dyn bound to ['a'], has the type list(int) and the value [1, 'a'], and like(x, [1] + y)[1] the type int
+// and the value 'a'. So:
 // - every argument of an application function is checked against the declared parameter type at any
 //   depth, whatever its static type; a mismatch is EvalNoMatchingOverload, and the code is not called;
 // - an implementation of the library checks the kind it reads, and a kind it does not take is
@@ -27,6 +28,8 @@ public sealed class DeepArgumentAndResultTests
 
     private static readonly CelFunctionImplementation FirstElement =
         arguments => arguments[0].TryGetList(out CelList? list) ? list[0] : CelValue.Null;
+
+    private static readonly CelFunctionImplementation SecondArgument = arguments => arguments[1];
 
     private readonly CelEnvironment environment = new CelEnvironmentBuilder(CelStandardLibrary.V1)
         .AddVariable("x", CelType.ListOf(CelType.Int))
@@ -44,6 +47,10 @@ public sealed class DeepArgumentAndResultTests
             "first",
             CelOverloadDecl.Global("first_list", [CelType.ListOf(CelType.TypeParameter("A"))], CelType.TypeParameter("A"))))
         .AddFunctionImplementation("first_list", FirstElement)
+        .AddFunction(new CelFunctionDecl(
+            "like",
+            CelOverloadDecl.Global("like_any", [CelType.TypeParameter("A"), CelType.Dyn], CelType.TypeParameter("A"))))
+        .AddFunctionImplementation("like_any", SecondArgument)
         .Build()
         .GetEnvironmentOrThrow();
 
@@ -53,16 +60,16 @@ public sealed class DeepArgumentAndResultTests
         .Add("ld", CelList.Create(CelValue.FromInt64(1), CelValue.FromString("a")));
 
     // f has a typed delegate on IReadOnlyList<long>, h a CelFunctionImplementation; both take list(int)
-    // and return int. A list with a string fits neither: ld of the static type list(dyn), and x + y of
-    // the static type list(int). cel-go v0.33.4 calls the function here: it checks an argument against a
+    // and return int. A list with a string fits neither: ld of the static type list(dyn), and like(x, x + y)
+    // of the static type list(int). cel-go v0.33.4 calls the function here: it checks an argument against a
     // list parameter by the first element only. These examples do not rely on it.
     [Theory]
     [Trait("Requirement", "+R-9")]
     [Trait("Requirement", "F-4")]
     [InlineData("f(ld)", "no such overload: f(list)", 1)]
-    [InlineData("f(x + y)", "no such overload: f(list)", 1)]
+    [InlineData("f(like(x, x + y))", "no such overload: f(list)", 1)]
     [InlineData("h(ld)", "no such overload: h(list)", 1)]
-    [InlineData("h(x + y)", "no such overload: h(list)", 1)]
+    [InlineData("h(like(x, x + y))", "no such overload: h(list)", 1)]
     public void ArgumentThatDoesNotFitTheParameterAtDepth_IsEvalNoMatchingOverload(string expression, string message, int offset)
     {
         AssertEvalError(expression, CelErrorCode.EvalNoMatchingOverload, message, offset);
@@ -76,12 +83,12 @@ public sealed class DeepArgumentAndResultTests
         Assert.Equal(2L, Evaluate<long>("h(x + [2])"));
     }
 
-    // ([1] + y)[1] holds 'a' under the static type int. cel-go v0.33.4 gives an error for both.
+    // like(x, [1] + y)[1] holds 'a' under the static type int: the implementations reject its kind.
     [Theory]
     [Trait("Requirement", "+R-6")]
     [Trait("Requirement", "F-4")]
-    [InlineData("([1] + y)[1] + 1", "no such overload: _+_(string, int)", 13)]
-    [InlineData("int(([1] + y)[1])", "no such overload: int(string)", 3)]
+    [InlineData("like(x, [1] + y)[1] + 1", "no such overload: _+_(string, int)", 20)]
+    [InlineData("int(like(x, [1] + y)[1])", "no such overload: int(string)", 3)]
     public void ImplementationOfTheLibrary_ChecksTheKindItReads(string expression, string message, int offset)
     {
         AssertEvalError(expression, CelErrorCode.EvalNoMatchingOverload, message, offset);
@@ -99,15 +106,15 @@ public sealed class DeepArgumentAndResultTests
             1);
     }
 
-    // first(list(A)) -> A: the result is checked against A as dyn. The call first(dyn(['a']) + [1]) has the
-    // type int and rightly returns 'a', as in cel-go v0.33.4.
+    // first(list(A)) -> A: the result is checked against A as dyn. The call first(like(x, ['a'])) has the
+    // type int and rightly returns 'a'.
     [Fact]
     [Trait("Requirement", "F-3")]
     public void ResultOfATypeParameter_IsCheckedAsDyn()
     {
         Assert.True(Evaluate<CelValue>("first([1])").TryGetInt64(out long number));
         Assert.Equal(1L, number);
-        Assert.True(Evaluate<CelValue>("first(dyn(['a']) + [1])").TryGetString(out string? text));
+        Assert.True(Evaluate<CelValue>("first(like(x, ['a']))").TryGetString(out string? text));
         Assert.Equal("a", text);
     }
 

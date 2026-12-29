@@ -4,9 +4,11 @@ The Great.Parts Authors are the contributors recorded in the Git history of this
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 
-The directory tests/cel-spec/ holds an unchanged copy of test data, protocol definitions and the language definition of the
-Common Expression Language specification (cel-spec), Copyright Google LLC, licensed under the Apache License, Version 2.0
-(see tests/cel-spec/LICENSE). The data are used by the tests only and are not part of the packages.
+The directory tests/cel-spec/ holds unchanged copies of files of the Common Expression Language: the conformance test data and
+the protocol definitions of the test messages of cel-conformance (https://github.com/cel-expr/cel-conformance), and the protocol
+definitions and the definition of the language of the specification cel-spec (https://github.com/cel-expr/cel-spec), Copyright
+Google LLC, licensed under the Apache License, Version 2.0 (see tests/cel-spec/LICENSE). The data are used by the tests only
+and are not part of the packages.
 
 The directory tests/cel-policy/ holds an unchanged copy of the conformance test data of the CEL Policy specification (cel-policy,
 https://github.com/cel-expr/cel-policy), Copyright Google LLC, licensed under the Apache License, Version 2.0 (see

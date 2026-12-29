@@ -15,8 +15,8 @@ using TestRoot = Great.Parts.Cel.Eng.Tests.Support.RepositoryRoot;
 namespace Great.Parts.Cel.Eng.Tests.Checks;
 
 // `eng/checks release-gates` (docs/design/eng-release.md, "eng/checks release-gates"). Every gate has a red and a green case. The command runs
-// through Program on a temporary git repository with the files of the gates, a temporary repository of cel-spec built by git fast-import
-// with chosen commit dates, and replaced API of GitHub, gh, nuget.org and clock: no test goes to the network or waits.
+// through Program on a temporary git repository with the files of the gates, temporary repositories of cel-conformance and cel-spec built
+// by git fast-import with chosen commit dates, and replaced API of GitHub, gh, nuget.org and clock: no test goes to the network or waits.
 public sealed class ReleaseGatesTests
 {
     private const string Repository = "great-parts/great-parts-cel";
@@ -39,8 +39,8 @@ public sealed class ReleaseGatesTests
     // The entries of a package that the build made, without the signature of nuget.org.
     private static readonly (string Name, string Content)[] Entries = [("Great.Parts.Cel.nuspec", "nuspec"), ("lib/net10.0/Great.Parts.Cel.dll", "dll")];
 
-    // The commits of the temporary repository of cel-spec: the first two are older than 6 weeks on 2026-06-01, the third is not.
-    private static readonly (string Subject, DateTimeOffset When)[] CelSpecHistory =
+    // The commits of each temporary repository of the pins: the first two are older than 6 weeks on 2026-06-01, the third is not.
+    private static readonly (string Subject, DateTimeOffset When)[] PinHistory =
     [
         ("first", new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero)),
         ("second", new DateTimeOffset(2026, 2, 1, 0, 0, 0, TimeSpan.Zero)),
@@ -450,45 +450,56 @@ public sealed class ReleaseGatesTests
 
     // ENG905
 
-    [Fact]
-    public void Eng905_CommitOlderThanSixWeeksAfterThePinnedOne_IsReported()
+    // The pin that lags is one of the two; the other one stays on the newest commit older than 6 weeks.
+    [Theory]
+    [InlineData("tests/cel-spec/COMMIT", "cel-conformance", "main")]
+    [InlineData("tests/cel-spec/LANGUAGE_COMMIT", "cel-spec", "master")]
+    public static void Eng905_OnePinDoesNotIncludeACommitOlderThanSixWeeks_IsReportedForThatPinOnly(string path, string repository, string branch)
     {
         using Fixture fixture = Fixture.Create("v1.2.0");
-        fixture.Root.Write("tests/cel-spec/COMMIT", fixture.CelSpecCommits[0] + "\n");
+        string[] commits = fixture.CommitsOf(repository);
+        fixture.Root.Write(path, commits[0] + "\n");
 
         Result.Expect(
             fixture.Gates(),
             1,
-            $"tests/cel-spec/COMMIT(1,1): error {EngCodes.Eng905}: pinned cel-spec commit {fixture.CelSpecCommits[0][..8]} does not include master commit {fixture.CelSpecCommits[1][..8]} of 2026-02-01, older than 6 weeks");
+            $"{path}(1,1): error {EngCodes.Eng905}: pinned {repository} commit {commits[0][..8]} does not include {branch} commit {commits[1][..8]} of 2026-02-01, older than 6 weeks");
+    }
+
+    [Theory]
+    [InlineData("tests/cel-spec/COMMIT", "cel-conformance", "main")]
+    [InlineData("tests/cel-spec/LANGUAGE_COMMIT", "cel-spec", "master")]
+    public static void Eng905_PinnedCommitThatIsNotInTheHistoryOfItsBranch_IsReported(string path, string repository, string branch)
+    {
+        using Fixture fixture = Fixture.Create("v1.2.0");
+        fixture.Root.Write(path, new string('a', 40) + "\n");
+
+        Result.Expect(fixture.Gates(), 1, $"{path}(1,1): error {EngCodes.Eng905}: pinned {repository} commit aaaaaaaa is not in the history of {branch}");
     }
 
     [Fact]
-    public void Eng905_PinnedCommitThatIsNotInTheHistoryOfMaster_IsReported()
+    public void Eng905_BothPinsAreTheNewestOnesOlderThanSixWeeks_PassWhateverIsNewer()
     {
         using Fixture fixture = Fixture.Create("v1.2.0");
-        fixture.Root.Write("tests/cel-spec/COMMIT", new string('a', 40) + "\n");
-
-        Result.Expect(fixture.Gates(), 1, $"tests/cel-spec/COMMIT(1,1): error {EngCodes.Eng905}: pinned cel-spec commit aaaaaaaa is not in the history of master");
-    }
-
-    [Fact]
-    public void Eng905_PinnedCommitIsTheNewestOneOlderThanSixWeeks_PassesWhateverIsNewer()
-    {
-        using Fixture fixture = Fixture.Create("v1.2.0");
-        fixture.Root.Write("tests/cel-spec/COMMIT", fixture.CelSpecCommits[1] + "\n");
 
         Result.Expect(fixture.Gates(), 0);
     }
 
     [Fact]
-    public void Eng905_TheDateOfTheReleaseMovesTheLimit()
+    public void Eng905_TheDateOfTheReleaseMovesTheLimitOfBothPins()
     {
         using Fixture fixture = Fixture.Create("v1.2.0");
+        string[] data = fixture.CommitsOf("cel-conformance");
+        string[] language = fixture.CommitsOf("cel-spec");
 
-        // On 2026-07-10 the commit of 2026-05-20 is older than 6 weeks too, and the pinned commit does not include it.
+        // On 2026-07-10 the commit of 2026-05-20 is older than 6 weeks too, and neither pinned commit includes it.
         Result result = fixture.Gates("--date", "2026-07-10");
 
-        Result.Expect(result, 1, $"tests/cel-spec/COMMIT(1,1): error {EngCodes.Eng905}: pinned cel-spec commit {fixture.CelSpecCommits[1][..8]} does not include master commit {fixture.CelSpecCommits[2][..8]} of 2026-05-20, older than 6 weeks");
+        Result.Expect(
+            result,
+            1,
+            $"tests/cel-spec/COMMIT(1,1): error {EngCodes.Eng905}: pinned cel-conformance commit {data[1][..8]} does not include main commit {data[2][..8]} of 2026-05-20, older than 6 weeks",
+            $"tests/cel-spec/LANGUAGE_COMMIT(1,1): error {EngCodes.Eng905}: pinned cel-spec commit {language[1][..8]} does not include master commit {language[2][..8]} of 2026-05-20, older than 6 weeks");
     }
 
     // ENG803
@@ -959,21 +970,25 @@ public sealed class ReleaseGatesTests
 
     private sealed class Fixture : IDisposable
     {
+        private readonly TempDirectory _celConformance;
         private readonly TempDirectory _celSpec;
+        private readonly string[] _celConformanceCommits;
+        private readonly string[] _celSpecCommits;
 
-        private Fixture(string tag, TempDirectory root, TempDirectory celSpec, string[] celSpecCommits)
+        private Fixture(string tag, TempDirectory root, (TempDirectory Directory, string[] Commits) celConformance, (TempDirectory Directory, string[] Commits) celSpec)
         {
             Tag = tag;
             Root = root;
-            _celSpec = celSpec;
-            CelSpecCommits = celSpecCommits;
+            (_celConformance, _celConformanceCommits) = celConformance;
+            (_celSpec, _celSpecCommits) = celSpec;
         }
 
         internal string Tag { get; }
 
         internal TempDirectory Root { get; }
 
-        internal string[] CelSpecCommits { get; }
+        // The commits, oldest first, of the temporary repository of the name: cel-conformance or cel-spec.
+        internal string[] CommitsOf(string repository) => repository == "cel-spec" ? _celSpecCommits : _celConformanceCommits;
 
         internal Stubs Stubs { get; } = new();
 
@@ -982,20 +997,8 @@ public sealed class ReleaseGatesTests
         // A repository whose tag is on the head of main, with the files of every gate in the green form.
         internal static Fixture Create(string tag)
         {
-            TempDirectory celSpec = new();
-            RunGit(celSpec.Path, "init", "-q", "-b", "master");
-            StringBuilder stream = new();
-            foreach ((string subject, DateTimeOffset moment) in CelSpecHistory)
-            {
-                string message = subject + "\n";
-                string time = moment.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
-                string length = Encoding.UTF8.GetByteCount(message).ToString(CultureInfo.InvariantCulture);
-                stream.Append("commit refs/heads/master\ncommitter Test <test@example.com> ").Append(time).Append(" +0000\ndata ").Append(length).Append('\n').Append(message).Append('\n');
-            }
-
-            GitResult imported = GitProcess.RunWithInput(celSpec.Path, stream.ToString(), "fast-import", "--quiet");
-            Assert.True(imported.Succeeded, imported.Error);
-            string[] commits = RunGit(celSpec.Path, "log", "master", "--format=%H", "--reverse").Split('\n');
+            (TempDirectory Directory, string[] Commits) celConformance = CreatePinRepository("cel-conformance", "main");
+            (TempDirectory Directory, string[] Commits) celSpec = CreatePinRepository("cel-spec", "master");
 
             TempDirectory root = new();
             RunGit(root.Path, "init", "-q", "-b", "main");
@@ -1003,8 +1006,9 @@ public sealed class ReleaseGatesTests
             root.Write(RegressionPath, RegressionListText(RegressionRow("by-design", "S1")));
             root.Write(CelSpecPath, CelSpecListText(CelSpecRow("A reason.", "A link.", IssueLink)));
             root.Write(PolicyListPath, CelSpecListText(CelSpecRow("A reason.", "A link.", IssueLink)));
-            root.Write("tests/cel-spec/COMMIT", commits[1] + "\n");
-            Fixture fixture = new(tag, root, celSpec, commits);
+            root.Write("tests/cel-spec/COMMIT", celConformance.Commits[1] + "\n");
+            root.Write("tests/cel-spec/LANGUAGE_COMMIT", celSpec.Commits[1] + "\n");
+            Fixture fixture = new(tag, root, celConformance, celSpec);
             fixture.Git("add", "-A");
             fixture.Commit("the content of the release");
             fixture.Git("tag", tag);
@@ -1013,9 +1017,9 @@ public sealed class ReleaseGatesTests
             return fixture;
         }
 
-        // All gates through the command line, on the date and the repository of cel-spec of the fixture.
+        // All gates through the command line, on the date and the repositories of the pins of the fixture.
         internal Result Gates(params string[] options) =>
-            Execute(Root.Path, Stubs, Tag, ["--date", ChangelogDate, "--repository", Repository, "--cel-spec", _celSpec.Path, .. options]);
+            Execute(Root.Path, Stubs, Tag, ["--date", ChangelogDate, "--repository", Repository, "--cel-conformance", _celConformance.Path, "--cel-spec", _celSpec.Path, .. options]);
 
         internal string Git(params string[] arguments) => RunGit(Root.Path, arguments);
 
@@ -1074,7 +1078,27 @@ public sealed class ReleaseGatesTests
         public void Dispose()
         {
             Root.Dispose();
+            _celConformance.Dispose();
             _celSpec.Dispose();
+        }
+
+        // A repository with the commits of PinHistory on the branch; its name is in every message, so the two have different hashes.
+        private static (TempDirectory Directory, string[] Commits) CreatePinRepository(string name, string branch)
+        {
+            TempDirectory repository = new();
+            RunGit(repository.Path, "init", "-q", "-b", branch);
+            StringBuilder stream = new();
+            foreach ((string subject, DateTimeOffset moment) in PinHistory)
+            {
+                string message = name + " " + subject + "\n";
+                string time = moment.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
+                string length = Encoding.UTF8.GetByteCount(message).ToString(CultureInfo.InvariantCulture);
+                stream.Append("commit refs/heads/").Append(branch).Append("\ncommitter Test <test@example.com> ").Append(time).Append(" +0000\ndata ").Append(length).Append('\n').Append(message).Append('\n');
+            }
+
+            GitResult imported = GitProcess.RunWithInput(repository.Path, stream.ToString(), "fast-import", "--quiet");
+            Assert.True(imported.Succeeded, imported.Error);
+            return (repository, RunGit(repository.Path, "log", branch, "--format=%H", "--reverse").Split('\n'));
         }
     }
 

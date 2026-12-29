@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using Great.Parts.Cel.Declarations;
 using Great.Parts.Cel.Diagnostics;
 using Great.Parts.Cel.Syntax;
 using Great.Parts.Cel.Types;
@@ -89,10 +91,20 @@ public sealed class ObjectEvaluationTests
     [Fact]
     public static void BoundNumberOfAnotherDescription_IsNotUsed_TheFieldIsFoundByName()
     {
-        // The list joins a contact and a lead, so the static type is acme.crm.Contact while the value is a lead.
+        // like(A, dyn) -> A of the application gives the list that joins a contact and a lead the type of [c], so the
+        // static type of the element is acme.crm.Contact while the value is a lead.
+        CelEnvironment environment = ObjectEnvironment.ToBuilder()
+            .AddFunction(new CelFunctionDecl(
+                "like",
+                CelOverloadDecl.Global("like_any", [CelType.TypeParameter("A"), CelType.Dyn], CelType.TypeParameter("A"))))
+            .AddFunctionImplementation("like_any", arguments => arguments[1])
+            .Build()
+            .GetEnvironmentOrThrow();
         CelBindings bindings = Bind(("c", new Contact()), ("e", CelValue.FromList(CelList.Create(CelValue.FromObject(LeadType, new Contact { Name = "Lee" })))));
 
-        Assert.Equal("Lee", Evaluate("([c] + e)[1].name", bindings).GetValueOrThrow());
+        CelProgram<object> program = environment.Compile<object>("like([c], [c] + e)[1].name").GetProgramOrThrow();
+
+        Assert.Equal("Lee", program.Evaluate(bindings, cancellationToken: CancellationToken.None).GetValueOrThrow());
     }
 
     [Fact]

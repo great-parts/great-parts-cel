@@ -37,7 +37,7 @@ The release that holds the fix is the first one that names the vulnerability. It
 
 ## Supported versions
 
-Versions 1.x are not supported: there are no fixes for them, security fixes included, and there is no maintenance branch. When 2.0 comes out, the packages 1.x are unlisted and marked as deprecated on nuget.org.
+Versions 1.x are not supported: there are no fixes for them, security fixes included, and there is no maintenance branch. When 2.0 came out, the packages 1.x were unlisted and marked as deprecated on nuget.org.
 
 From release 2.0 only the latest release is supported. Fixes, security fixes among them, come in a new release; earlier releases get none.
 

@@ -22,7 +22,7 @@ A minor or a patch version may:
 - change the code that the source generator writes, as long as the values, the errors and the allocations of a read stay the same, see [What is contract](design/generator-output.md#what-is-contract);
 - make an evaluation faster, or use less memory, without changing a result, an error or a cost.
 
-One exception makes a result different in a minor version: a fix that makes the library agree with the CEL specification (cel-spec). Such a fix is described under `Behavior changes` in [CHANGELOG.md](../CHANGELOG.md), in the entry of its version.
+One exception makes a result or an error different in a minor version: a fix that makes the library agree with the CEL specification (cel-spec) or with the conformance suite of CEL Policy, a fix of the reading of a CEL Policy document where the library silently dropped a part of an expression, and a change of the format of CEL Policy that follows cel-go. Such a change is described under `Behavior changes` in [CHANGELOG.md](../CHANGELOG.md), in the entry of its version.
 
 ## Removed and obsolete members
 

@@ -363,14 +363,14 @@ section: {
     name: "list_optindex_value"
     expr: "['foo'][?0].value()"
     value: {
-        string_value: "foo"
+      string_value: "foo"
     }
   }
   test {
     name: "optional_list_optindex_value"
     expr: "optional.of(['foo'])[?0].value()"
     value: {
-        string_value: "foo"
+      string_value: "foo"
     }
   }
   test {
@@ -597,5 +597,65 @@ section: {
     name: "list_optional_elements_nested"
     expr: "[?optional.of(optional.none()), ?optional.none(), ?optional.of(optional.of(1))] == [optional.none(), optional.of(1)]"
     value: { bool_value: true }
+  }
+  test {
+    name: "dyn_optional_or_value"
+    expr: "dyn(optional.of('foo')).orValue(1)"
+    value: { string_value: "foo" }
+  }
+  test {
+    name: "dyn_optional_nested_or_value_index"
+    expr: "dyn(optional.of(optional.of([2]))).orValue([1])[0] == optional.of(2)"
+    value: { bool_value: true }
+  }
+  test {
+    name: "dyn_optional_or_value_map_index"
+    expr: "dyn(optional.of(['a'])).orValue({0: 1})[0]"
+    value: { string_value: "a" }
+  }
+  test {
+    name: "dyn_optional_or_value_optional_index"
+    expr: "dyn(optional.of([2])).orValue(optional.of([1]))[0]"
+    value: { int64_value: 2 }
+  }
+  test {
+    name: "dyn_optional_or_value_optindex"
+    expr: "dyn(optional.of(optional.of(['a']))).orValue([1])[?0] == optional.of('a')"
+    value: { bool_value: true }
+  }
+  test {
+    name: "dyn_optional_or_value_size"
+    expr: "dyn(optional.of('foo')).orValue(1).size()"
+    value: { int64_value: 3 }
+  }
+  test {
+    name: "optional_none_optmap_or_value"
+    expr: "optional.none().optMap(v, v).orValue('1')"
+    value: { string_value: "1" }
+  }
+  test {
+    name: "dyn_optional_none_optmap_or_value"
+    expr: "dyn(optional.none()).optMap(v, v).orValue('1')"
+    value: { string_value: "1" }
+  }
+  test {
+    name: "dyn_optional_of_optmap_or_value"
+    expr: "dyn(optional.of(1)).optMap(v, v).orValue('1')"
+    value: { int64_value: 1 }
+  }
+  test {
+    name: "optional_none_optflatmap_or_value"
+    expr: "optional.none().optFlatMap(v, optional.of(v)).orValue('1')"
+    value: { string_value: "1" }
+  }
+  test {
+    name: "dyn_optional_of_optflatmap_or_value"
+    expr: "dyn(optional.of(1)).optFlatMap(v, optional.of(v)).orValue('1')"
+    value: { int64_value: 1 }
+  }
+  test {
+    name: "dyn_optional_nested_optflatmap_or_value"
+    expr: "dyn(optional.of(optional.of(1))).optFlatMap(v, v).orValue('1')"
+    value: { int64_value: 1 }
   }
 }

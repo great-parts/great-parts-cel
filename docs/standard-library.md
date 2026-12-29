@@ -36,7 +36,7 @@ An identifier evaluates to a value of the type `type`; its static type is `type(
 | `google.protobuf.Timestamp` | the type `timestamp` |
 | `google.protobuf.Duration` | the type `duration` |
 
-`dyn` is not an identifier: the name `dyn` is only the function `dyn` below, as in cel-go and in the test data of cel-spec. The names `timestamp` and `duration` are functions, not type identifiers; the identifiers of their types are the full names `google.protobuf.Timestamp` and `google.protobuf.Duration`, so `type(timestamp(0)) == google.protobuf.Timestamp` is `true`. The wrappers and the well-known types of protobuf are not part of the standard library; their names come from type providers.
+`dyn` is not an identifier: the name `dyn` is only the function `dyn` below, as in cel-go and in the conformance test data. The names `timestamp` and `duration` are functions, not type identifiers; the identifiers of their types are the full names `google.protobuf.Timestamp` and `google.protobuf.Duration`, so `type(timestamp(0)) == google.protobuf.Timestamp` is `true`. The wrappers and the well-known types of protobuf are not part of the standard library; their names come from type providers.
 
 ## Macros
 
@@ -214,7 +214,7 @@ Numbers and strings are parsed and written by the code of the library, without t
 | `uint64_to_string` | `string` | `(uint) -> string` | decimal notation without a suffix: `string(9876u)` is `"9876"` | none |
 | `double_to_string` | `string` | `(double) -> string` | the format of cel-go, Go `%g`: the shortest digits that read back to the same `double`; `string(-4.5e-3)` is `"-0.0045"`, `string(1e6)` is `"1e+06"`, `-0.0` is `"-0"`, and the infinities and the NaN are `"+Inf"`, `"-Inf"` and `"NaN"` | none |
 
-The language definition shows `string(123u)` as `"123u"`; that contradicts its own signature, the test data of cel-spec and cel-go, so the result is `"123"`.
+The language definition shows `string(123u)` as `"123u"`; that contradicts its own signature, the conformance test data and cel-go, so the result is `"123"`.
 
 `string_to_double` takes, as a whole string and without spaces, commas, the prefixes `0b` and `0o` or digits outside ASCII:
 

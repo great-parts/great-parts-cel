@@ -18,7 +18,7 @@ using GType = global::Cel.Expr.Type;
 namespace Great.Parts.Cel.Tests.Examples.Syntax;
 
 // The protobuf form of parsed and checked expressions, against the messages ParsedExpr and CheckedExpr that Google.Protobuf compiles
-// from the pinned cel-spec: what the library writes, Google.Protobuf reads, and the same bytes written again by Google.Protobuf are
+// from the pinned cel-conformance: what the library writes, Google.Protobuf reads, and the same bytes written again by Google.Protobuf are
 // the bytes of the library; what the library reads, from its own bytes and from the messages of Google.Protobuf.
 [Trait("Requirement", "F-20")]
 [Trait("Requirement", "R-10")]

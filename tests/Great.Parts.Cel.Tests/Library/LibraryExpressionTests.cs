@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Text;
 using System.Threading;
+using Great.Parts.Cel.Declarations;
 using Great.Parts.Cel.Diagnostics;
 using Great.Parts.Cel.Evaluation;
 using Great.Parts.Cel.Syntax;
@@ -238,30 +239,31 @@ public sealed class LibraryExpressionTests
         has(any.f) → FieldSelectionNotSupported | 3 | value of type 'int' does not support field selection of 'f'
         """;
 
-    // A static type is no guarantee of the value: with texts: dyn bound to ['z'], [1] + texts has the type
-    // list(int) and the element 'z' of the static type int reaches the implementations, which reject its kind.
+    // A static type is no guarantee of the value. The function like of the application, like(A, dyn) -> A, gives its second
+    // argument the type of its first: with texts: dyn bound to ['z'], like([1], [1] + texts) has the type list(int) and the
+    // element 'z' of the static type int reaches the implementations, which reject its kind.
     private const string WrongKinds = """
-        ([1] + texts).map(e, e + 1) → 23 | no such overload: _+_(string, int)
-        ([1] + texts).map(e, -e) → 21 | no such overload: -_(string)
-        ([1] + texts).map(e, int(e)) → 24 | no such overload: int(string)
-        ([1] + texts).map(e, double(e)) → 27 | no such overload: double(string)
-        ([1] + texts).map(e, e < dyn(2)) → 23 | no such overload: _<_(string, int)
-        ([true] + texts).map(e, !e) → 24 | no such overload: !_(string)
-        ([1.5] + numbers).map(e, string(e)) → 31 | no such overload: string(uint)
-        ([1.5] + numbers).map(e, int(e)) → 28 | no such overload: int(uint)
-        ([b''] + texts).map(e, string(e)) → 29 | no such overload: string(string)
-        ([1] + texts)[1] + 1 → 17 | no such overload: _+_(string, int)
-        int(([1] + dyn(['a']))[1]) → 3 | no such overload: int(string)
-        string(([1] + dyn([2u]))[1]) → 6 | no such overload: string(uint)
-        !([true] + texts)[1] → 0 | no such overload: !_(string)
-        ([[1]] + texts)[1][0] → 18 | no such overload: _[_](string, int)
-        ([{'a': 1}] + texts)[1]['a'] → 23 | no such overload: _[_](string, string)
-        2 in ([[1]] + texts)[1] → 2 | no such overload: @in(int, string)
-        size(([[1]] + texts)[1]) → 4 | no such overload: size(string)
-        ([b'a'] + texts)[1].size() → 24 | no such overload: size(string)
-        (['a'] + numbers)[1].contains('a') → 29 | no such overload: contains(uint, string)
-        (['a'] + numbers)[1].startsWith('a') → 31 | no such overload: startsWith(uint, string)
-        (['a'] + numbers)[1].endsWith('a') → 29 | no such overload: endsWith(uint, string)
+        like([1], [1] + texts).map(e, e + 1) → 32 | no such overload: _+_(string, int)
+        like([1], [1] + texts).map(e, -e) → 30 | no such overload: -_(string)
+        like([1], [1] + texts).map(e, int(e)) → 33 | no such overload: int(string)
+        like([1], [1] + texts).map(e, double(e)) → 36 | no such overload: double(string)
+        like([1], [1] + texts).map(e, e < dyn(2)) → 32 | no such overload: _<_(string, int)
+        like([true], [true] + texts).map(e, !e) → 36 | no such overload: !_(string)
+        like([1.5], [1.5] + numbers).map(e, string(e)) → 42 | no such overload: string(uint)
+        like([1.5], [1.5] + numbers).map(e, int(e)) → 39 | no such overload: int(uint)
+        like([b''], [b''] + texts).map(e, string(e)) → 40 | no such overload: string(string)
+        like([1], [1] + texts)[1] + 1 → 26 | no such overload: _+_(string, int)
+        int(like([1], [1] + dyn(['a']))[1]) → 3 | no such overload: int(string)
+        string(like([1], [1] + dyn([2u]))[1]) → 6 | no such overload: string(uint)
+        !like([true], [true] + texts)[1] → 0 | no such overload: !_(string)
+        like([[1]], [[1]] + texts)[1][0] → 29 | no such overload: _[_](string, int)
+        like([{'a': 1}], [{'a': 1}] + texts)[1]['a'] → 39 | no such overload: _[_](string, string)
+        2 in like([[1]], [[1]] + texts)[1] → 2 | no such overload: @in(int, string)
+        size(like([[1]], [[1]] + texts)[1]) → 4 | no such overload: size(string)
+        like([b'a'], [b'a'] + texts)[1].size() → 36 | no such overload: size(string)
+        like(['a'], ['a'] + numbers)[1].contains('a') → 40 | no such overload: contains(uint, string)
+        like(['a'], ['a'] + numbers)[1].startsWith('a') → 42 | no such overload: startsWith(uint, string)
+        like(['a'], ['a'] + numbers)[1].endsWith('a') → 40 | no such overload: endsWith(uint, string)
         """;
 
     // "expression → cost" of the whole evaluation: a variable costs 1, and n more for the check of a bound list or
@@ -349,6 +351,10 @@ public sealed class LibraryExpressionTests
         .AddVariable("numbers", CelType.Dyn)
         .AddVariable("items", CelType.ListOf(CelType.Int))
         .AddVariable("prices", CelType.MapOf(CelType.String, CelType.Int))
+        .AddFunction(new CelFunctionDecl(
+            "like",
+            CelOverloadDecl.Global("like_any", [CelType.TypeParameter("A"), CelType.Dyn], CelType.TypeParameter("A"))))
+        .AddFunctionImplementation("like_any", arguments => arguments[1])
         .Build()
         .GetEnvironmentOrThrow();
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using Great.Parts.Cel.Declarations;
 using Great.Parts.Cel.Diagnostics;
 using Great.Parts.Cel.Types;
 using Great.Parts.Cel.Values;
@@ -51,6 +52,10 @@ public sealed class ObjectFieldTests
         .AddVariable("deal", Deal.Type)
         .AddVariable("c", Contact.Type)
         .AddVariable("x", CelType.Dyn)
+        .AddFunction(new CelFunctionDecl(
+            "like",
+            CelOverloadDecl.Global("like_any", [CelType.TypeParameter("A"), CelType.Dyn], CelType.TypeParameter("A"))))
+        .AddFunctionImplementation("like_any", arguments => arguments[1])
         .Build()
         .GetEnvironmentOrThrow();
 
@@ -246,14 +251,14 @@ public sealed class ObjectFieldTests
 
     // A selection on a value that is neither a map nor an object — a dyn field that holds an int or a list, or
     // the element of a list of the static type list(acme.crm.Deal) that holds an int — does not support field
-    // selection; has() fails the same way.
+    // selection; has() fails the same way. like(A, dyn) -> A of the application gives the list that type.
     [Theory]
     [Trait("Requirement", "F-1")]
     [Trait("Requirement", "F-4")]
     [InlineData("c.info.f", 6, "int", "f")]
     [InlineData("has(c.info.f)", 3, "int", "f")]
     [InlineData("deal.extra.f", 10, "list", "f")]
-    [InlineData("([deal] + dyn([1]))[1].amount", 22, "int", "amount")]
+    [InlineData("like([deal], [deal] + dyn([1]))[1].amount", 34, "int", "amount")]
     public void SelectionOnAFieldValueThatIsNotAMapOrAnObject_IsFieldSelectionNotSupported(string expression, int offset, string type, string field)
     {
         CelBindings bindings = ContactBindings(new Dictionary<string, object?> { ["info"] = 1L })

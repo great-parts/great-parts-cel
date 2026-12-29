@@ -92,7 +92,7 @@
                   RepoPath="$([MSBuild]::MakeRelative('$(CelRepoRoot)', '%(FullPath)').Replace('\', '/'))"
                   BinaryRepoPath="$([System.IO.Path]::ChangeExtension($([MSBuild]::MakeRelative('$(CelRepoRoot)', '%(FullPath)').Replace('\', '/')), '.binpb'))"
                   EncodedPath="$(CelSpecObj)$([MSBuild]::MakeRelative('$(CelRepoRoot)', '%(FullPath)').Replace('\', '/').Replace('/', '__')).binpb" />
-    <CelSuiteFile Include="CelSpec/skips.md;Regression/skips.md;Regression/known-differences.md;../cel-spec/COMMIT"
+    <CelSuiteFile Include="CelSpec/skips.md;Regression/skips.md;Regression/known-differences.md;../cel-spec/COMMIT;../cel-spec/LANGUAGE_COMMIT"
                   RepoPath="$([MSBuild]::MakeRelative('$(CelRepoRoot)', '%(FullPath)').Replace('\', '/'))" />
     <CelProtoSource Include="$(CelProtoRoot)**/*.proto" />
     <EmbeddedResource Include="@(CelSuiteText);@(CelSuiteFile)" LogicalName="%(RepoPath)" />

@@ -18,7 +18,9 @@ namespace Great.Parts.Cel.Policy;
 /// </para>
 /// <para>
 /// As in cel-go, the text of an expression written as a YAML block scalar (<c>|</c> or <c>&gt;</c>) is the lines of the
-/// document as they stand, with their indentation and line breaks; the text of any other string scalar is its YAML value.
+/// document as they stand, with their indentation and line breaks; a line that is empty or has only spaces does not end such a
+/// block when a line of the block follows it. The text has every line of the block that YAML reads; a carriage return without
+/// a line feed and the character U+0085 stand in it as a line feed. The text of any other string scalar is its YAML value.
 /// Every error (of the YAML, of the structure of the policy, of parsing, type checking and evaluating its expressions)
 /// reports its line and column in the document in <see cref="CelError.SourceLocation"/>, named by <see cref="SourceName"/>.
 /// </para>

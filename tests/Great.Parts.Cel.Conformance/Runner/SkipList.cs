@@ -49,7 +49,7 @@ internal sealed class SkipList
     /// <summary>Reads the skip list of the cel-spec suite.</summary>
     /// <param name="path">The path of the list relative to the repository root.</param>
     /// <param name="text">The text of the list.</param>
-    /// <param name="commit">The full SHA of the pinned cel-spec commit: a link in <c>Reference</c> goes to its language definition.</param>
+    /// <param name="commit">The full SHA of the pinned cel-spec commit, that of the language: a link in <c>Reference</c> goes to its language definition.</param>
     internal static SkipList ReadCelSpec(string path, string text, string commit) =>
         Read(path, text, CelSpecColumns, cells => [ReferenceProblem(cells[3], commit)]);
 
@@ -153,7 +153,7 @@ internal sealed class SkipList
     // A link is a word with "://"; every link of the reference goes to a section of the language definition at the pinned commit.
     private static string? ReferenceProblem(string text, string commit)
     {
-        string langdef = $"https://github.com/google/cel-spec/blob/{commit}/doc/langdef.md#";
+        string langdef = $"https://github.com/cel-expr/cel-spec/blob/{commit}/doc/langdef.md#";
         string? link = text
             .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
             .FirstOrDefault(word => word.Contains("://", StringComparison.Ordinal)

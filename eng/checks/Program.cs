@@ -25,7 +25,7 @@ internal static class Program
         ("a commit", [MutationCommand.SinceOption, ReleaseGatesCommand.CommitOption]),
         ("a page", [ErrorCodesCommand.PageOption]),
         ("a date", [ReleaseGatesCommand.DateOption]),
-        ("a repository", [ReleaseGatesCommand.CelSpecOption, ReleaseGatesCommand.RepositoryOption]),
+        ("a repository", [ReleaseGatesCommand.CelSpecOption, ReleaseGatesCommand.CelConformanceOption, ReleaseGatesCommand.RepositoryOption]),
         ("an address", [ReleaseGatesCommand.ApiOption]),
         ("an image", [QuickStartCommand.ImageOption]));
 

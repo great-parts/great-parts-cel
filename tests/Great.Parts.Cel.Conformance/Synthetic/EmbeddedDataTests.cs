@@ -16,7 +16,7 @@ public sealed class EmbeddedDataTests
         List<SimpleTest> cases = [.. parsed.SelectMany(file => file.Section).SelectMany(section => section.Test)];
 
         Assert.Equal(32, files.Count);
-        Assert.Equal(2771, cases.Count);
+        Assert.Equal(2867, cases.Count);
         Assert.Equal(141, cases.Count(testCase => testCase.DisableCheck));
     }
 
@@ -31,10 +31,12 @@ public sealed class EmbeddedDataTests
         Assert.Contains("name: \"basic\"", EmbeddedData.ReadText(path), System.StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Commit_IsTheFullShaOfThePinnedCommit()
+    [Theory]
+    [InlineData("tests/cel-spec/COMMIT")]
+    [InlineData("tests/cel-spec/LANGUAGE_COMMIT")]
+    public static void Commit_IsTheFullShaOfThePinnedCommit(string path)
     {
-        string commit = EmbeddedData.ReadText("tests/cel-spec/COMMIT").Trim();
+        string commit = EmbeddedData.ReadText(path).Trim();
 
         Assert.Equal(40, commit.Length);
         Assert.All(commit, character => Assert.True(char.IsAsciiHexDigitLower(character)));

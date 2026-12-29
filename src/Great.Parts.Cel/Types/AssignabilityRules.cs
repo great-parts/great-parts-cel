@@ -62,7 +62,8 @@ internal static class AssignabilityRules
     /// type, otherwise <c>dyn</c>. The check is a trial with nothing deducible: a failure binds nothing. A type parameter, bound or
     /// free, that is one of the two stays the joined type, so that the next element binds it again, as cel-go keeps one of the two
     /// types (<c>mostGeneral</c>): in <c>['a', x, d]</c> with <c>x</c> free and <c>d</c> of the type <c>dyn</c> the variable of
-    /// <c>x</c> is bound to <c>string</c> and then to <c>dyn</c>.
+    /// <c>x</c> is bound to <c>string</c> and then to <c>dyn</c>. A join that is already <c>dyn</c> takes a bound type parameter
+    /// without binding it again: in <c>[dyn(1), x]</c> with <c>x</c> bound to <c>int</c> the variable of <c>x</c> stays <c>int</c>.
     /// </summary>
     /// <param name="joined">The type of the elements so far.</param>
     /// <param name="next">The type of the next element; <see langword="null"/> for <c>error</c>.</param>
@@ -70,6 +71,12 @@ internal static class AssignabilityRules
     /// <returns>The joined type.</returns>
     internal static CelType Join(CelType joined, CelType? next, TypeSubstitution substitution)
     {
+        if (joined.Kind == CelTypeKind.Dyn && next is { Kind: CelTypeKind.TypeParameter }
+            && SubstitutionRules.Apply(substitution, next, freeToDyn: false).Kind != CelTypeKind.TypeParameter)
+        {
+            return CelType.Dyn;
+        }
+
         int mark = substitution.Mark;
         if (Assign(next, joined, substitution, [], restricted: false))
         {
@@ -116,6 +123,9 @@ internal static class AssignabilityRules
     // The rules in their order. In a trial inside a type value (restricted) only the deducible variables are bound.
     private static bool Assign(CelType? from, CelType? to, TypeSubstitution substitution, ReadOnlySpan<CelType> deducible, bool restricted)
     {
+        // Before the rules: a dyn or Any value where a parameterized type is expected.
+        BindDynArgument(from, to, substitution, deducible);
+
         // 1. The expected type is a type parameter.
         if (to is { Kind: CelTypeKind.TypeParameter })
         {
@@ -181,6 +191,43 @@ internal static class AssignabilityRules
             (CelTypeKind.List or CelTypeKind.Map or CelTypeKind.Type or CelTypeKind.TypeParameter or CelTypeKind.Optional, _) => false,
             _ => from.Kind == to.Kind,
         };
+    }
+
+    // A value of dyn or Any can be any instance of a parameterized type, so the type parameters of the overload inside the
+    // expected type are dyn and are not inferred from the other arguments. Only the deducible variables are set, bound ones too:
+    // a type parameter bound to dyn or Any counts as such a value.
+    private static void BindDynArgument(CelType? from, CelType? to, TypeSubstitution substitution, ReadOnlySpan<CelType> deducible)
+    {
+        if (deducible.IsEmpty || from is null || to is not { Parameters.IsEmpty: false })
+        {
+            return;
+        }
+
+        CelType head = from;
+        while (head.Kind == CelTypeKind.TypeParameter && substitution.TryGet(head.Name, out CelType? bound))
+        {
+            head = bound;
+        }
+
+        if (head.Kind is CelTypeKind.Dyn or CelTypeKind.Any)
+        {
+            BindToDyn(to, substitution, deducible);
+        }
+    }
+
+    private static void BindToDyn(CelType type, TypeSubstitution substitution, ReadOnlySpan<CelType> deducible)
+    {
+        foreach (CelType parameter in type.Parameters)
+        {
+            if (parameter.Kind != CelTypeKind.TypeParameter)
+            {
+                BindToDyn(parameter, substitution, deducible);
+            }
+            else if (IsDeducible(parameter, deducible))
+            {
+                substitution.Set(parameter.Name, CelType.Dyn);
+            }
+        }
     }
 
     // The parameters of two abstract types of one name, one by one; the counts are equal when the names are, since a type of a

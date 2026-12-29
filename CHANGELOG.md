@@ -12,6 +12,14 @@ A fix of a vulnerability is listed under `Security` of its version, with the GHS
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-30
+
+### Behavior changes
+
+- `Great.Parts.Cel.Policy`: a policy with a blank line inside a YAML block scalar (`|` or `>`) compiles from the whole block, so its result or its errors can change, and the blank lines at the end of a block are no longer part of the text.
+- Type checking: where a function or an operator expects a parameterized type (`list(A)`, `map(K, V)`, `optional_type(V)`), an argument of type `dyn` or `Any` now makes the type parameters inside it `dyn`; before, they were inferred from the other arguments, which could give a type that the value did not have. The type of some expressions changes: `dyn([1]) + [1]` was `list(int)` and is `list(dyn)`, `dyn(x).orValue(1)` was `int` and is `dyn`, `d[?k]` of a `dyn` operand, or `o[k]` and `o[?k]` of an `optional_type(dyn)` one, was `dyn` and is `optional_type(dyn)`, and `d.sortBy(x, x)` of a `dyn` operand was `dyn` and is `list(dyn)`; the same holds for an application function whose matching overloads return one parameterized type. More expressions pass the check, and some evaluation errors become values or other errors, since a dynamic operand is now handled by the kind of its value. Some expressions are refused that were accepted: `d[?0] == 1`, `d[?0] + 1` and `b ? d[?0] : 1` use an optional where another type is expected, and `d.sortBy(x, x) == 'a'` compares a list with a string (wrap the operand in `dyn(...)` to keep the former typing); `[].map(x, x == 1 && [dyn(1), x].size() > 0 ? x.size() : 0)` takes the size of an `int`. A result that was `list(int)` and is `list(dyn)` is copied for a typed .NET list instead of viewed lazily, and an argument of such a type is checked element by element against a concrete parameter, which adds cost units.
+- `Great.Parts.Cel.Policy`: the text of a YAML block scalar has every line that YAML reads in the block. A line now ends at a carriage return without a line feed and at U+0085, U+2028 and U+2029 too, a carriage return without a line feed and U+0085 are a line feed in the text, and a block named by an alias, or written for an explicit key `? key`, keeps the lines indented less than the key. A part of an expression was dropped in such places, so a policy that has one can compile to another result or with other errors.
+
 ## [2.0.0] - 2026-11-27
 
 ### Added
@@ -107,7 +115,8 @@ The first stable release of the packages `Great.Parts.Cel` and `Great.Parts.Cel.
 
 None: 1.0.0 is the first release, so there is no earlier version whose results or errors change. From this version on, a change of the result or of the error of an expression that was valid before is listed here, in the entry of its version.
 
-[Unreleased]: https://github.com/great-parts/great-parts-cel/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/great-parts/great-parts-cel/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/great-parts/great-parts-cel/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/great-parts/great-parts-cel/compare/v1.0.1...v2.0.0
 [1.0.1]: https://github.com/great-parts/great-parts-cel/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/great-parts/great-parts-cel/releases/tag/v1.0.0

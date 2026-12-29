@@ -21,8 +21,11 @@ internal sealed class ReleaseGatesCommand : ICheckCommand
     /// <summary>The option of the command line: the date of the release, <c>yyyy-MM-dd</c>.</summary>
     internal const string DateOption = "--date";
 
-    /// <summary>The option of the command line: the address or the path of the repository of cel-spec.</summary>
+    /// <summary>The option of the command line: the address or the path of the repository of cel-spec, the language of the pinned data.</summary>
     internal const string CelSpecOption = "--cel-spec";
+
+    /// <summary>The option of the command line: the address or the path of the repository of cel-conformance, the pinned test data.</summary>
+    internal const string CelConformanceOption = "--cel-conformance";
 
     /// <summary>The option of the command line: the repository of the workflow runs and of the origin, <c>owner/name</c>.</summary>
     internal const string RepositoryOption = "--repository";
@@ -42,6 +45,7 @@ internal sealed class ReleaseGatesCommand : ICheckCommand
     private const string DefaultRepository = "great-parts/great-parts-cel";
     private const string DefaultApi = "https://api.github.com";
     private const string DefaultCelSpec = "https://github.com/cel-expr/cel-spec.git";
+    private const string DefaultCelConformance = "https://github.com/cel-expr/cel-conformance.git";
 
     private static readonly Regex RepositoryName = new("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\\z", RegexOptions.CultureInvariant);
     private static readonly Regex CommitHash = new("^[0-9A-Fa-f]{7,40}\\z", RegexOptions.CultureInvariant);
@@ -134,7 +138,11 @@ internal sealed class ReleaseGatesCommand : ICheckCommand
         findings.AddRange(RegressionListGate.Check(root, tag));
         findings.AddRange(LongRunGate.Check(tag, root, commit, repository, api));
         findings.AddRange(WorkflowsGreenGate.Check(tag, commit, repository, api));
-        findings.AddRange(CelSpecPinGate.Check(root, Date(context), CelSpec(context)));
+        findings.AddRange(CelSpecPinGate.Check(
+            root,
+            Date(context),
+            RepositoryAddress(context, CelConformanceOption, DefaultCelConformance),
+            RepositoryAddress(context, CelSpecOption, DefaultCelSpec)));
         findings.AddRange(SkipReasonGate.Check(root));
         findings.AddRange(SkipReferenceGate.Check(root, tag));
         return findings;
@@ -186,11 +194,11 @@ internal sealed class ReleaseGatesCommand : ICheckCommand
     }
 
     // A relative path is taken from the working directory; an address is used as it is.
-    private static string CelSpec(CheckContext context)
+    private static string RepositoryAddress(CheckContext context, string option, string fallback)
     {
-        if (!context.Options.TryGetValue(CelSpecOption, out string? given))
+        if (!context.Options.TryGetValue(option, out string? given))
         {
-            return DefaultCelSpec;
+            return fallback;
         }
 
         return given.Contains("://", StringComparison.Ordinal) || given.StartsWith("git@", StringComparison.Ordinal)

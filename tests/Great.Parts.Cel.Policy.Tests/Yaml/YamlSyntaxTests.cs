@@ -118,6 +118,20 @@ public sealed class YamlSyntaxTests
     [InlineData("a: |  # comment\n  x\n", "x\n")]
     [InlineData("a: |\n\n  x\n", "\nx\n")]
     [InlineData("a: |\r\n  x\r\n  y\r\n", "x\ny\n")]
+    // Empty lines and lines of spaces shorter than the indentation are empty lines of the content (YAML 1.2.2, l-empty).
+    [InlineData("a: |\n    x\n\n  \n    y\n", "x\n\n\ny\n")]
+    [InlineData("a: >\n    x\n\n  \n    y\n", "x\n\ny\n")]
+    [InlineData("a: |\n\n  \n    x\n", "\n\nx\n")]
+    [InlineData("a: >\n\n  \n    x\n", "\n\nx\n")]
+    [InlineData("a: |\n    x\n\n  \n", "x\n")]
+    [InlineData("a: |-\n    x\n\n  \n", "x")]
+    [InlineData("a: |+\n    x\n\n  \n", "x\n\n\n")]
+    [InlineData("a: >-\n    x\n  \n    y\n  \n", "x\ny")]
+    [InlineData("a: >+\n    x\n  \n    y\n  \n", "x\ny\n\n")]
+    [InlineData("a: |\r\n    x\r\n\r\n  \r\n    y\r\n", "x\n\n\ny\n")]
+    // Spaces and tabs after the indentation are content.
+    [InlineData("a: |\n  x\n    \n  y\n", "x\n  \ny\n")]
+    [InlineData("a: |\n  x\n  \t\n", "x\n\t\n")]
     public static void BlockScalar_HasTheValueOfItsStyleAndIndicators(string text, string expected)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -125,6 +139,17 @@ public sealed class YamlSyntaxTests
 
         Assert.Equal(expected, value.Value);
         Assert.Equal(text[3] == '|' ? YamlScalarStyle.Literal : YamlScalarStyle.Folded, value.Style);
+    }
+
+    [Fact]
+    public void NestedBlockScalarsWithBlankLines_KeepTheirLines()
+    {
+        YamlMapping root = Root<YamlMapping>("a:\n  b:\n    - c: |\n        x\n\n  \n        y\n    - d: >-\n\n        z\n  \n");
+
+        YamlMapping inner = Assert.IsType<YamlMapping>(Assert.Single(root.Pairs).Value);
+        YamlSequence sequence = Assert.IsType<YamlSequence>(Assert.Single(inner.Pairs).Value);
+        Assert.Equal("x\n\n\ny\n", Value(Assert.Single(Assert.IsType<YamlMapping>(sequence.Items[0]).Pairs).Value));
+        Assert.Equal("\nz", Value(Assert.Single(Assert.IsType<YamlMapping>(sequence.Items[1]).Pairs).Value));
     }
 
     [Theory]
@@ -174,6 +199,7 @@ public sealed class YamlSyntaxTests
     [InlineData("a: \"\\q\"", "found unknown escape character")]
     [InlineData("a: \"\\xZZ\"", "did not find expected hexdecimal number")]
     [InlineData("a: |0\n x", "found an indentation indicator equal to 0")]
+    [InlineData("a: |\n    x\n  \t\n    y\n", "found a tab character where an indentation space is expected")]
     [InlineData("a: |x\n x", "did not find expected comment or line break")]
     [InlineData("a: 'x\n---\n'", "found unexpected document indicator")]
     [InlineData("a: 'x", "found unexpected end of stream")]

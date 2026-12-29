@@ -1,6 +1,6 @@
 # Roadmap
 
-What was planned. Release 2.0 is out, and no other release is planned. The plan had no dates: a step started when the one before it was done, and a step could change when its result was known. What is in the library is in [CHANGELOG.md](CHANGELOG.md).
+What was planned for release 2.0. Releases 2.0 and 2.1 are out. The plan had no dates: a step started when the one before it was done, and a step could change when its result was known. What is in the library is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Versions 1.x
 

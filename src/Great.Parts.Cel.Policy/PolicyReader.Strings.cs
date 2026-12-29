@@ -11,6 +11,9 @@ internal sealed partial class PolicyReader
     // What the reader puts in place of a string whose node is not a string; the policy has an error then and is not used.
     private const string ErrorText = "*error*";
 
+    // The next line character of YAML, written by number, so that the source text holds no invisible character.
+    private const char NextLine = (char)0x85;
+
     // ---- Node types ----
 
     private static NodeType? TypeOf(string tag) => tag switch
@@ -72,9 +75,10 @@ internal sealed partial class PolicyReader
 
     // The string of an expression, or of another field that the format reads as an expression, by the style of the node. A string that
     // is a literal or folded block, without a tag of its own, is not the value that YAML gives: it is the lines of the document from
-    // the line after the key, as long as they are indented deeper than the key, with their indentation and line breaks. A string with
-    // the tag "!txt" and any other string is the value that YAML gives. The characters and the places of the string are charged to
-    // the budget of the reader for text, and the reader gives up at the node where the budget is passed.
+    // the line after the indicator, those of the block and then those that are blank or indented deeper than the key, with their
+    // indentation and line breaks. A string with the tag "!txt" and any other string is the value that YAML gives. The characters
+    // and the places of the string are charged to the budget of the reader for text, and the reader gives up at the node where the
+    // budget is passed.
     private PolicyString NewString(YamlNode key, YamlNode value)
     {
         if (_stopped)
@@ -141,47 +145,82 @@ internal sealed partial class PolicyReader
     private PolicyString Whole(string text, YamlNode node, int offset) =>
         new(text, [new CelSourceSegment(0, Locate(offset))], node);
 
-    // The lines of a block: from the line after the one that holds the indicator, while a line starts with as many spaces as the
-    // key has columns, so deeper than the key. Lines are cut by the line feed only, so a carriage return stays in the text; the
-    // text is the part of the document from the start of the first line to the end of the last one, and it is mapped to the document
-    // by one segment from the start of the first line, in the column 1.
+    // The lines of a block: from the line after the one that holds the indicator, every line of the block as YAML reads it, and then
+    // while a line is blank (spaces only) or starts with as many spaces as the key has columns, so deeper than the key. The lines of
+    // the block are kept also when they are indented less than that: the key of an alias or an explicit key "? key" can stand deeper
+    // than the block. A line ends where YAML ends it, so the text does not stop inside a block at any of its line breaks. A blank
+    // line needs no indentation, as in YAML; it is a part of the text when a line that is not blank follows it, and the blank lines
+    // at the end are not. The text is the part of the document from the start of the first line to the end of the last one, and it
+    // is mapped to the document by one segment from the start of the first line. What is read and does not go into the text, the
+    // line of the indicator, the blank lines at the end and the indentation of the line that ends the block, is charged to the budget
+    // for text too, since every alias of the block reads it again.
     private PolicyString RawBlock(YamlNode key, YamlScalar block)
     {
         int indent = _lines.Locate(key.Start).Column;
-        int next = NextLineFeed(block.Start);
-        int lineStart = next < 0 ? _text.Length : next + 1;
-        int first = -1;
-        int last = lineStart;
-        int position = lineStart;
-        while (position <= _text.Length && next >= 0)
+        int start = Math.Min(NextLineBreak(block.Start) + 1, _text.Length);
+        int end = start;
+        int position = start;
+        int content = start;
+        while (position < _text.Length)
         {
-            int lineBreak = NextLineFeed(position);
-            int lineEnd = lineBreak < 0 ? _text.Length : lineBreak;
-            if (!StartsWithSpaces(position, lineEnd, indent))
+            content = NextContent(position);
+            bool blank = content == _text.Length || YamlScanner.LineBreaks.Contains(_text[content]);
+            if (!blank && position >= block.End && !StartsWithSpaces(position, _text.Length, indent))
             {
                 break;
             }
 
-            first = first < 0 ? position : first;
-            last = lineEnd;
-            if (lineBreak < 0)
-            {
-                break;
-            }
-
+            int lineBreak = NextLineBreak(content);
+            end = blank ? end : lineBreak;
             position = lineBreak + 1;
         }
 
-        string text = first < 0 ? string.Empty : _text.Substring(first, last - first);
-        return Whole(text, block, first < 0 ? lineStart : first);
+        // The result of this charge is not needed here: NewString charges the text next and gives up when the sum is past the budget.
+        Spend(Math.Min(Math.Max(position, content), _text.Length) - block.Start - (end - start));
+        return Whole(BlockText(start, end), block, start);
     }
 
-    // The offset of the first line feed at or after an offset, or -1.
-    private int NextLineFeed(int from)
+    // The part of the document that is the text of a block. A carriage return that no line feed follows and the next line character
+    // are written as a line feed, as YAML writes them in the value of the block: a comment of an expression ends at a line feed only,
+    // so it would take the next line with it. The text keeps its length, so every character stays at its place.
+    private string BlockText(int start, int end)
     {
-        int relative = _text.AsSpan(from).IndexOf('\n');
-        return relative < 0 ? -1 : from + relative;
+        char[]? changed = null;
+        for (int i = start; i < end; i++)
+        {
+            char c = _text[i];
+            if (c == NextLine || (c == '\r' && !IsLineFeedAt(i + 1)))
+            {
+                changed ??= _text.ToCharArray(start, end - start);
+                changed[i - start] = '\n';
+            }
+        }
+
+        return changed is null ? _text.Substring(start, end - start) : new string(changed);
     }
+
+    // The offset of the first character at or after an offset that is not a space, or the length of the text.
+    private int NextContent(int from)
+    {
+        int relative = _text.AsSpan(from).IndexOfAnyExcept(' ');
+        return relative < 0 ? _text.Length : from + relative;
+    }
+
+    // The offset of the last character of the first line break at or after an offset, or the length of the text: of "\r\n" it is the
+    // line feed, so the carriage return is a part of its line.
+    private int NextLineBreak(int from)
+    {
+        int relative = _text.AsSpan(from).IndexOfAny(YamlScanner.LineBreaks);
+        if (relative < 0)
+        {
+            return _text.Length;
+        }
+
+        int found = from + relative;
+        return _text[found] == '\r' && IsLineFeedAt(found + 1) ? found + 1 : found;
+    }
+
+    private bool IsLineFeedAt(int offset) => offset < _text.Length && _text[offset] == '\n';
 
     private bool StartsWithSpaces(int start, int end, int count)
     {

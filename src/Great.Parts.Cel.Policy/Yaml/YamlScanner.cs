@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Text;
 
@@ -30,6 +31,9 @@ internal sealed partial class YamlScanner
     private const char LastCharacter = (char)0xFFFD;
     private const char LineSeparator = (char)0x2028;
     private const char ParagraphSeparator = (char)0x2029;
+
+    // The characters that break a line, those that IsBreak takes; "\r\n" is one break.
+    internal static readonly SearchValues<char> LineBreaks = SearchValues.Create(['\r', '\n', NextLine, LineSeparator, ParagraphSeparator]);
 
     private readonly string _text;
 

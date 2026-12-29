@@ -1,54 +1,49 @@
 # Conformance
 
-This page says how much of the CEL specification the library passes. The measure is the conformance suite of [cel-spec](https://github.com/cel-expr/cel-spec): the cases of `tests/simple/testdata` at a pinned commit. Each case is an expression with its variables and the result or the error it must give. The library runs every case on every platform it supports, and a case counts as passed by the rule of the conformance runner of cel-go.
+This page says how much of the CEL specification the library passes. The measure is the conformance suite of CEL: the cases of `tests/simple/testdata` of [cel-conformance](https://github.com/cel-expr/cel-conformance), with the protos and the language definition of [cel-spec](https://github.com/cel-expr/cel-spec), each repository at a pinned commit. Each case is an expression with its variables and the result or the error it must give. The library runs every case on every platform it supports, and a case counts as passed by the rule of the conformance runner of cel-go.
 
 ## Result
 
 | Item | Value |
 | :- | :- |
-| Pinned commit of cel-spec | `3dd8162270505540492e4198a35717c173e1506a` |
-| Cases in the suite | 2,771 |
-| Cases that pass | 2,755 of 2,771 |
-| Date of the run | 2026-11-27 |
-| Run | [report of the run of 2026-11-27](https://github.com/great-parts/great-parts-cel/commit/c0123d1a1b0e304561c77618c2671f3e340916ea), directory `conformance-master/` of the branch `reports` |
+| Pinned commit of cel-conformance (the test data) | `979ab7aeacf446a72e2efa722e93de74e54628d2` |
+| Pinned commit of cel-spec (the language) | `18643d305660e8db1c6f13d6d176c33b5241edda` |
+| Cases in the suite | 2,867 |
 
-On the date of that run the pinned commit was also the last commit of the master branch of cel-spec, so the date and the link are those of the report of the nightly run on that branch (see [The master branch of cel-spec](#the-master-branch-of-cel-spec)): the same suite, with the skip list not applied, which gives the same share. The workflow `ci.yml` on the `main` branch runs the suite in every cell of its matrix: `net10.0` and `net11.0`, under JIT on Ubuntu and on macOS and under Native AOT on linux-x64. The share is the same in every cell. The runner prints it as one line, for example `cel-spec 3dd8162: 2755/2771 passed, 2026-11-18 (jit, linux-x64, net11.0)`.
+The share of the cases that pass on these two commits is not published yet. The last published run is of 2026-11-27, on the earlier pin, the commit `3dd8162270505540492e4198a35717c173e1506a` of cel-spec, which still held the test data: 2,755 of 2,771 cases passed ([report of the run of 2026-11-27](https://github.com/great-parts/great-parts-cel/commit/c0123d1a1b0e304561c77618c2671f3e340916ea), directory `conformance-master/` of the branch `reports`). The workflow `ci.yml` on the `main` branch runs the suite in every cell of its matrix: `net10.0` and `net11.0`, under JIT on Ubuntu and on macOS and under Native AOT on linux-x64. The share is the same in every cell. The runner prints it as one line, which names the commit of the test data, for example `cel-spec 3dd8162: 2755/2771 passed, 2026-11-18 (jit, linux-x64, net11.0)`.
 
-The share is counted from all cases of the suite: a case on the skip list that does not pass is a case that did not pass, not a case left out of the count. The pinned commit includes every commit of the master branch of cel-spec that is older than 6 weeks on the day of a release.
+The share is counted from all cases of the suite: a case on the skip list that does not pass is a case that did not pass, not a case left out of the count. Each of the two pinned commits includes every commit of its main branch (`main` of cel-conformance, `master` of cel-spec) that is older than 6 weeks on the day of a release.
 
 ## Skip list
 
-A case that fails is allowed only if it is on the [skip list](../tests/Great.Parts.Cel.Conformance/CelSpec/skips.md), with its reason and, before a release, an issue. An entry is a defect in the cel-spec test data that no implementation passes under the rule of the cel-go conformance runner, or a difference by design of this library. In release 1.0.0 the list could hold only defects in the test data. The list has 16 cases:
+A case that fails is allowed only if it is on the [skip list](../tests/Great.Parts.Cel.Conformance/CelSpec/skips.md), with its reason and, before a release, an issue. An entry is a defect in the conformance test data that no implementation passes under the rule of the cel-go conformance runner, or a difference by design of this library. In release 1.0.0 the list could hold only defects in the test data. The list has 16 cases:
 
 | Case | Reason | Issue |
 | :- | :- | :- |
-| `network_ext/ip_type/is_ip_cidr_compile_error` | Defect in the cel-spec test data. The case expects an evaluation error for `isIP(cidr('192.168.0.0/24'))`, but the expression is ill-typed: `isIP` takes a string, so type checking rejects it under any implementation, and the conformance rule counts a type-check error as a failure. | [#5](https://github.com/great-parts/great-parts-cel/issues/5); the defect is also reported to cel-spec as [cel-expr/cel-spec#539](https://github.com/cel-expr/cel-spec/issues/539) |
+| `network_ext/ip_type/is_ip_cidr_compile_error` | Defect in the conformance test data. The case expects an evaluation error for `isIP(cidr('192.168.0.0/24'))`, but the expression is ill-typed: `isIP` takes a string, so type checking rejects it under any implementation, and the conformance rule counts a type-check error as a failure. | [#5](https://github.com/great-parts/great-parts-cel/issues/5); the defect is also reported to cel-spec as [cel-expr/cel-spec#539](https://github.com/cel-expr/cel-spec/issues/539) |
 | `wrappers/duration/*` (8 cases) and `wrappers/timestamp/*` (7 cases) | By design. The cases write the literals `google.protobuf.Duration{…}` and `google.protobuf.Timestamp{…}`. This library does not create these types as messages: the names are the types of a duration and a timestamp in the standard library, so the literals fail type checking with `NotAType`, and `duration(…)` and `timestamp(…)` stand for them, see [Protobuf messages](protobuf.md#differences-from-cel-go). | [#7](https://github.com/great-parts/great-parts-cel/issues/7) |
 
 Type checking of `isIP(cidr('192.168.0.0/24'))` reports `found no matching overload for 'isIP' applied to '(net.CIDR)'`, because `isIP` is declared only for `string`. The case sets `disable_check: false`, so the check runs and the expected evaluation error is never reached.
 
 ## Cases that are not skips
 
-Two groups of cases pass, but not through the public API alone. They are part of the 2,755.
+Two groups of cases pass, but not through the public API alone. They are part of the cases that pass.
 
-- **`disable_check`.** 141 of the 2,771 cases set `disable_check`. They are evaluated by an internal entry point without type checking, as the cel-go conformance runner does. The public API always type-checks expressions.
-- **`block_ext`.** 37 of the 2,771 cases use the test-only macros `cel.block`, `cel.index`, `cel.iterVar` and `cel.accuVar` of the cel-spec data. They are run with an internal extension set of the runner, as the cel-go conformance runner does. The public API has no such set.
+- **`disable_check`.** 141 of the 2,867 cases set `disable_check`. They are evaluated by an internal entry point without type checking, as the cel-go conformance runner does. The public API always type-checks expressions.
+- **`block_ext`.** 37 of the 2,867 cases use the test-only macros `cel.block`, `cel.index`, `cel.iterVar` and `cel.accuVar` of the conformance test data. They are run with an internal extension set of the runner, as the cel-go conformance runner does. The public API has no such set.
 
 The runner differs from the cel-go runner in one more place: it neither declares nor binds the names `true`, `false`, `null` and `in` from the declarations and bindings of a case. They are keywords, never identifiers, and the library rejects them as variable names. The cases `basic/reserved_const/*` still check what they are for: a literal is never shadowed.
 
 ## CEL Policy
 
-The package `Great.Parts.Cel.Policy` is measured by the conformance suite of [cel-policy](https://github.com/cel-expr/cel-policy): the 91 tests of the 41 categories of `conformance/testdata` at a pinned commit. A test gives a policy document, the declarations of its environment and either the value the policy must evaluate to or the strings that the errors of its compilation must contain. The runner is the one of the cel-spec suite; it runs on the same platforms and in the same modes, and `browser-wasm` too. A test counts as passed when the policy evaluates to a value equal to the expected one, or, for a test of errors, when the compilation fails and every expected string is a substring of the message of an error.
+The package `Great.Parts.Cel.Policy` is measured by the conformance suite of [cel-policy](https://github.com/cel-expr/cel-policy): the 96 tests of the 43 categories of `conformance/testdata` at a pinned commit. A test gives a policy document, the declarations of its environment and either the value the policy must evaluate to or the strings that the errors of its compilation must contain. The runner is the one of the cel-spec suite; it runs on the same platforms and in the same modes, and `browser-wasm` too. A test counts as passed when the policy evaluates to a value equal to the expected one, or, for a test of errors, when the compilation fails and every expected string is a substring of the message of an error.
 
 | Item | Value |
 | :- | :- |
-| Pinned commit of cel-policy | `8e4cf0378e3f0d3406b537afbcc6f59562652ad6` (2026-08-18) |
-| Tests in the suite | 91 |
-| Tests that pass | 85 of 91 |
-| Date of the run | 2026-11-27 |
-| Run | [report of the run of 2026-11-27](https://github.com/great-parts/great-parts-cel/commit/23f20c50f52e56c9d5c7a7cc9f9592531cbb9451), directory `conformance-master-policy/` of the branch `reports` |
+| Pinned commit of cel-policy | `c9096805335aac458c113c4450cf86602e7fd81f` (2026-12-21) |
+| Tests in the suite | 96 |
 
-The pinned commit is also the last commit of the master branch of cel-policy, so the date and the link are those of the report of the nightly run of the workflow `conformance-master.yml` on that branch: the same suite, with the skip list not applied, which gives the same share.
+The share of the tests that pass on this commit is not published yet. The last published run is of 2026-11-27, on the earlier pin, the commit `8e4cf0378e3f0d3406b537afbcc6f59562652ad6` (2026-08-18): 85 of 91 tests passed ([report of the run of 2026-11-27](https://github.com/great-parts/great-parts-cel/commit/23f20c50f52e56c9d5c7a7cc9f9592531cbb9451), directory `conformance-master-policy/` of the branch `reports`). That commit was then the last commit of the master branch of cel-policy, so the report is that of the nightly run of the workflow `conformance-master.yml` on that branch: the same suite, with the skip list not applied, which gives the same share.
 
 The runner translates the environment description of cel-go (`config.yaml`) into the JSON form of the library and gives every set of extensions the one version the library has: a version that the suite names, such as `strings` 2, or leaves out is read as that one, because the catalog of the library holds the functions of every version of a set and the result of an evaluation does not depend on the version. The functions of the declarations are written by the runner, as the harness of cel-go writes them. The [skip list](../tests/Great.Parts.Cel.Conformance/CelPolicy/skips.md) has 6 tests, each with its reason:
 
@@ -72,13 +67,13 @@ The workflow [`conformance-master.yml`](https://github.com/great-parts/great-par
 
 | Item | Value |
 | :- | :- |
-| Commit of cel-spec master | `3dd8162` |
+| Commit of cel-spec master, which then held the test data | `3dd8162` |
 | Cases in the suite | 2,771 |
 | Cases that pass | 2,755 of 2,771 |
 | Date of the run | 2026-11-27 |
 | Run | [report of the run of 2026-11-27](https://github.com/great-parts/great-parts-cel/commit/c0123d1a1b0e304561c77618c2671f3e340916ea), directory `conformance-master/` of the branch `reports` |
 
-The run of master does not apply the skip list of the pinned commit. On the date of the run above the pinned commit was the last commit of master, so the 16 cases that did not pass are the 16 cases of the skip list above: the case `network_ext/ip_type/is_ip_cidr_compile_error` and the 15 cases of `wrappers.textproto`. While the test data equals that of the pinned commit, the nightly run gives the share of the pinned commit without the skip list. The workflow runs the suite of cel-policy the same way, and its reports are in the directory `conformance-master-policy/` of the branch `reports`.
+The run of master does not apply the skip list of the pinned commit. On the date of the run above the commit pinned then was the last commit of master, so the 16 cases that did not pass are the 16 cases of the skip list above: the case `network_ext/ip_type/is_ip_cidr_compile_error` and the 15 cases of `wrappers.textproto`. While the test data equals that of the pinned commit of cel-conformance, the nightly run gives the share of the pinned commits without the skip list. The workflow runs the suite of cel-policy the same way, and its reports are in the directory `conformance-master-policy/` of the branch `reports`.
 
 ## Differential run against cel-go
 
@@ -88,4 +83,4 @@ Differences from cel-go that have been analysed and are not counted as bugs of t
 
 ## Reports of the runs
 
-Every figure on this page has the date of its run, the commit of cel-spec and a link to the report of the run. A report is a file in the branch `reports` of this repository, with the date and the time of the run (UTC), the commit of cel-spec and the commit of this repository; a report of the nightly run also names the commit of cel-conformance. The link of a figure points to a commit of that branch, so it works as long as the figure is published; a link to a run of GitHub Actions would not, because GitHub keeps the logs of the runs for 90 days only. Workflows write the branch with the token of the run, and nothing of it is written to `main`. The result of the nightly run is published to the branch automatically after each nightly run, and the result of the speed comparison after each measurement (directory `bench/`). The figures of the three tables above link the commits of the branch `reports` that hold the reports of their runs.
+Every figure of a run on this page has the date of its run, the commit of the data and a link to the report of the run. A report is a file in the branch `reports` of this repository, with the date and the time of the run (UTC), the commits of the data (cel-conformance) and of the language (cel-spec) and the commit of this repository; a report made before the test data moved names the commit of cel-spec only. The link of a figure points to a commit of that branch, so it works as long as the figure is published; a link to a run of GitHub Actions would not, because GitHub keeps the logs of the runs for 90 days only. Workflows write the branch with the token of the run, and nothing of it is written to `main`. The result of the nightly run is published to the branch automatically after each nightly run, and the result of the speed comparison after each measurement (directory `bench/`). The published figures above link the commits of the branch `reports` that hold the reports of their runs.

@@ -75,7 +75,7 @@
   </ItemGroup>
 
   <!--
-    The test messages of the pinned cel-spec (proto2 and proto3 TestAllTypes and the proto2 extensions) compile into C# classes,
+    The test messages of the pinned cel-conformance (proto2 and proto3 TestAllTypes and the proto2 extensions) compile into C# classes,
     namespaces Cel.Expr.Conformance.Proto2 and Cel.Expr.Conformance.Proto3, for the tests of the protobuf package
     (docs/design/protobuf.md, "Projects and test messages"). No gRPC services.
   -->

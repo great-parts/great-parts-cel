@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using Great.Parts.Cel.Declarations;
 using Great.Parts.Cel.Diagnostics;
 using Great.Parts.Cel.Types;
 using Great.Parts.Cel.Values;
@@ -28,6 +29,10 @@ public sealed class ResultConversionTests
 
     private readonly CelEnvironment environment = new CelEnvironmentBuilder(CelStandardLibrary.V1)
         .AddVariable("d", CelType.Dyn)
+        .AddFunction(new CelFunctionDecl(
+            "like",
+            CelOverloadDecl.Global("like_any", [CelType.TypeParameter("A"), CelType.Dyn], CelType.TypeParameter("A"))))
+        .AddFunctionImplementation("like_any", arguments => arguments[1])
         .Build()
         .GetEnvironmentOrThrow();
 
@@ -64,13 +69,14 @@ public sealed class ResultConversionTests
         Assert.Equal(OneTwoAsObjects, Assert.IsAssignableFrom<IReadOnlyList<object?>>(Assert.Single(outer)));
     }
 
-    // [1] + dyn(['a']) has the type list(int) and the value [1, 'a']. The check before a lazy view refuses
+    // like(A, dyn) -> A of the application gives its second argument the type of its first: like([0], [1, 'a']) has
+    // the type list(int) and the value [1, 'a']. The check before a lazy view refuses
     // only what the view reads by a static type — the same values that a copy would refuse: it is made
     // against the expected type that T derives, not against the static type of the root. An element read
     // as object or as CelValue is checked as dyn, so these views give the value, and only the view of
-    // long is ResultConversion, at the root: the + at offset 4.
+    // long is ResultConversion, at the root: the "(" at offset 4.
     // A position that the view gives as string, byte[], CelList, CelMap or CelType also takes null, which
-    // the rows read there as a null reference, as a copy does: ['a'] + dyn([null]) is a view and
+    // the rows read there as a null reference, as a copy does: like([''], ['a', null]) is a view and
     // dyn(['a', null]) a copy, and both give ['a', null]; at the root, T = string gives the null of the
     // static type string. A position of a value type does not take null: ReadOnlyMemory<byte> and long
     // are ResultConversion for a view and for a copy alike.
@@ -78,24 +84,24 @@ public sealed class ResultConversionTests
     [Trait("Requirement", "F-4")]
     public void CheckBeforeALazyView_RefusesOnlyWhatTheViewReadsByAType()
     {
-        Assert.Equal(OneString, Evaluate<IReadOnlyList<object>>("[1] + dyn(['a'])").GetValueOrThrow());
-        Assert.Equal(2, Evaluate<IReadOnlyList<CelValue>>("[1] + dyn(['a'])").GetValueOrThrow().Count);
-        Assert.Equal(OneString, Assert.IsAssignableFrom<IReadOnlyList<object?>>(Evaluate<object>("[1] + dyn(['a'])").GetValueOrThrow()));
+        Assert.Equal(OneString, Evaluate<IReadOnlyList<object>>("like([0], [1, 'a'])").GetValueOrThrow());
+        Assert.Equal(2, Evaluate<IReadOnlyList<CelValue>>("like([0], [1, 'a'])").GetValueOrThrow().Count);
+        Assert.Equal(OneString, Assert.IsAssignableFrom<IReadOnlyList<object?>>(Evaluate<object>("like([0], [1, 'a'])").GetValueOrThrow()));
 
-        CelError error = Assert.Single(Evaluate<IReadOnlyList<long>>("[1] + dyn(['a'])").Errors);
+        CelError error = Assert.Single(Evaluate<IReadOnlyList<long>>("like([0], [1, 'a'])").Errors);
         Assert.Equal((CelErrorCode.ResultConversion, CelErrorStage.Evaluate, 4), (error.Code, error.Stage, error.Location.Offset));
 
-        Assert.Equal(AStringAndNull, Evaluate<IReadOnlyList<string?>>("['a'] + dyn([null])").GetValueOrThrow());
+        Assert.Equal(AStringAndNull, Evaluate<IReadOnlyList<string?>>("like([''], ['a', null])").GetValueOrThrow());
         Assert.Equal(AStringAndNull, Evaluate<IReadOnlyList<string?>>("dyn(['a', null])").GetValueOrThrow());
-        Assert.Null(Evaluate<string>("(['a'] + dyn([null]))[1]").GetValueOrThrow());
+        Assert.Null(Evaluate<string>("like([''], ['a', null])[1]").GetValueOrThrow());
 
-        IReadOnlyList<CelList?> lists = Evaluate<IReadOnlyList<CelList?>>("[[1]] + dyn([null])").GetValueOrThrow();
+        IReadOnlyList<CelList?> lists = Evaluate<IReadOnlyList<CelList?>>("like([[0]], [[1], null])").GetValueOrThrow();
         Assert.Equal((2, 1, true), (lists.Count, lists[0]!.Count, lists[1] is null));
         Assert.Null(Evaluate<IReadOnlyList<CelList?>>("dyn([[1], null])").GetValueOrThrow()[1]);
 
-        Assert.Equal(CelErrorCode.ResultConversion, Assert.Single(Evaluate<IReadOnlyList<ReadOnlyMemory<byte>>>("[b'a'] + dyn([null])").Errors).Code);
+        Assert.Equal(CelErrorCode.ResultConversion, Assert.Single(Evaluate<IReadOnlyList<ReadOnlyMemory<byte>>>("like([b''], [b'a', null])").Errors).Code);
         Assert.Equal(CelErrorCode.ResultConversion, Assert.Single(Evaluate<IReadOnlyList<ReadOnlyMemory<byte>>>("dyn([b'a', null])").Errors).Code);
-        Assert.Equal(CelErrorCode.ResultConversion, Assert.Single(Evaluate<IReadOnlyList<long>>("[1] + dyn([null])").Errors).Code);
+        Assert.Equal(CelErrorCode.ResultConversion, Assert.Single(Evaluate<IReadOnlyList<long>>("like([0], [1, null])").Errors).Code);
         Assert.Equal(CelErrorCode.ResultConversion, Assert.Single(Evaluate<IReadOnlyList<long>>("dyn([1, null])").Errors).Code);
     }
 

@@ -33,7 +33,7 @@ A command that takes an argument is followed by it, for example `signoff <range>
 | `--since <commit>` | `mutation`: the commit against which the changed files are listed; without it `main`. It enables `since` as it does in Stryker.NET, also when the configuration disables it ([eng-mutate.md](eng-mutate.md#mutation)). `eng/mutate` gives the full SHA of its own `--since`; other commands ignore it |
 | `--page <file>` | `error-codes`: the page of error codes, see [eng-docs.md](eng-docs.md#error-codes); other commands ignore it |
 | `--write` | `error-codes`: rewrite the table of the page from the members of `CelErrorCode` before the comparison, keeping the cells `Common cause` and `Fix` of the rows that are there; other commands ignore it |
-| `--commit <sha>`, `--date <yyyy-MM-dd>`, `--cel-spec <repository>`, `--repository <owner/name>`, `--api <url>` | `release-gates`: the commit, the date of the release, the repository of cel-spec, the repository of the workflow runs and the address of the API of GitHub; see [eng-release.md](eng-release.md); other commands ignore them |
+| `--commit <sha>`, `--date <yyyy-MM-dd>`, `--cel-conformance <repository>`, `--cel-spec <repository>`, `--repository <owner/name>`, `--api <url>` | `release-gates`: the commit, the date of the release, the repositories of cel-conformance and cel-spec, the repository of the workflow runs and the address of the API of GitHub; see [eng-release.md](eng-release.md); other commands ignore them |
 | `--provenance <directory>`, `--nuget <directory>`, `--same-content-as <directory>` | `release-gates`: the mode of the check of origin of the packages of a directory, and the mode that downloads the packages of the version from nuget.org into a directory (`--same-content-as` then compares them by content with the packages of the build, ignoring the signature of nuget.org); other commands ignore them |
 | `--packages <directory>`, `--image <image>` | `quick-start`: the directory of the package built from the commit and the image of the clean container; see [eng-release.md](eng-release.md); other commands ignore them |
 
@@ -57,7 +57,7 @@ Commands run in the given order. Several commands in one run share their scans: 
 | `links` | lychee report | `ENG401`–`ENG404`, `ENG409` | the same; external links only in CI | [eng-docs.md](eng-docs.md) |
 | `error-codes` | built library and its XML documentation, error codes page | `ENG303`, `ENG306` | the same | [eng-docs.md](eng-docs.md) |
 | `quick-start` | the block of steps of `README.md`, the package built from the commit, a container of the .NET SDK 10 | `ENG304`, `ENG305` | CI, the job `Quick start`; `release.yml`, the job `build` | [eng-release.md](eng-release.md) |
-| `release-gates <tag>` | the tag, `CHANGELOG.md`, the lists of the two suites, `tests/cel-spec/COMMIT`, the history of cel-spec, the API of GitHub Actions; with `--provenance` the packages and `gh`; with `--nuget` nuget.org | `ENG803`, `ENG901`–`ENG908` | `release.yml`, the jobs `gates`, `draft` and `verify` | [eng-release.md](eng-release.md) |
+| `release-gates <tag>` | the tag, `CHANGELOG.md`, the lists of the two suites, `tests/cel-spec/COMMIT` and `tests/cel-spec/LANGUAGE_COMMIT`, the histories of cel-conformance and cel-spec, the API of GitHub Actions; with `--provenance` the packages and `gh`; with `--nuget` nuget.org | `ENG803`, `ENG901`–`ENG908` | `release.yml`, the jobs `gates`, `draft` and `verify` | [eng-release.md](eng-release.md) |
 
 ## Layout
 
@@ -70,7 +70,7 @@ Commands run in the given order. Several commands in one run share their scans: 
 | `Suppressions/` | the scanners of the forms of `suppressions`, the reason, the reader of `lychee.toml` |
 | `Duplicates/` | tokens, the search and the joining of pairs of `duplicates` |
 | `Ratchet/` | the reader of `eng/ratchet.json`, the comparison, the lines added against `main` |
-| `ReleaseGates/` | one class per gate of `release-gates`, the reader of the lists, the clone of cel-spec, the access to the API of GitHub and to `gh`, [eng-release.md](eng-release.md) |
+| `ReleaseGates/` | one class per gate of `release-gates`, the reader of the lists, the clones of cel-conformance and cel-spec, the access to the API of GitHub and to `gh`, [eng-release.md](eng-release.md) |
 | `QuickStart/` | the reader of the block of `README.md`, the session in the container, [eng-release.md](eng-release.md) |
 | `Traces/` | the files that `traces` reads, its patterns and the files with Cyrillic test data |
 | `Corpus/` | the count of the cases of the corpus of the filtering package and the check of its publication line |

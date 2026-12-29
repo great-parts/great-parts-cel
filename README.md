@@ -7,7 +7,7 @@
 
 CEL (Common Expression Language) for .NET / C#.
 
-**Status:** the current release is 2.0, and no other release is planned; see the [Roadmap](ROADMAP.md). Release 2.0 added the packages `Great.Parts.Cel.Policy` and `Great.Parts.Cel.Filtering`. Versions 1.x are not supported. The public API follows [Semantic Versioning](docs/versioning.md): a breaking change comes only in a major version.
+**Status:** the current release is 2.1, and no other release is planned; see the [Roadmap](ROADMAP.md). Release 2.0 added the packages `Great.Parts.Cel.Policy` and `Great.Parts.Cel.Filtering`. Versions 1.x are not supported. The public API follows [Semantic Versioning](docs/versioning.md): a breaking change comes only in a major version.
 
 [CEL](https://cel.dev/) is an expression language that is not Turing complete: an expression reads only the data that the application passes to it. An application compiles an expression once and evaluates it on different data many times. Great.Parts.Cel does both in a .NET application, under JIT and under Native AOT.
 
@@ -81,17 +81,17 @@ Console.WriteLine(program.Evaluate(new CelBindings().Add("x", -5L)).GetValueOrTh
 
 ## Conformance
 
-The library runs the conformance suite of [cel-spec](https://github.com/cel-expr/cel-spec) on every platform and every target it supports. The page [Conformance](docs/conformance.md) has the share of the cases that pass with its date, the commit of cel-spec and a link to the report of the run, the skip list with the reasons, and the result of the last run on the latest test data of CEL.
+The library runs the conformance suite of CEL ([cel-conformance](https://github.com/cel-expr/cel-conformance), with the language of [cel-spec](https://github.com/cel-expr/cel-spec)) on every platform and every target it supports. The page [Conformance](docs/conformance.md) has the share of the cases that pass with its date, the commits of the two repositories and a link to the report of the run, the skip list with the reasons, and the result of the last run on the latest test data of CEL.
 
 ## Where the packages come from
 
-Every `.nupkg` package of a release on nuget.org has an attestation of its origin: GitHub Actions built the package from the commit of the release, and the attestation is recorded in the public log of Sigstore. The symbol packages (`.snupkg`) have no attestation. To check a package that you downloaded, use the [GitHub CLI](https://cli.github.com/manual/gh_attestation_verify). For version 2.0.0, download the package `great.parts.cel.2.0.0.nupkg` from nuget.org, then run the check in the folder of the file:
+Every `.nupkg` package of a release on nuget.org has an attestation of its origin: GitHub Actions built the package from the commit of the release, and the attestation is recorded in the public log of Sigstore. The symbol packages (`.snupkg`) have no attestation. To check a package that you downloaded, use the [GitHub CLI](https://cli.github.com/manual/gh_attestation_verify). For version 2.1.0, download the package `great.parts.cel.2.1.0.nupkg` from nuget.org, then run the check in the folder of the file:
 
 ```shell
-gh attestation verify great.parts.cel.2.0.0.nupkg --repo great-parts/great-parts-cel --signer-workflow great-parts/great-parts-cel/.github/workflows/release.yml --source-ref refs/tags/v2.0.0 --deny-self-hosted-runners
+gh attestation verify great.parts.cel.2.1.0.nupkg --repo great-parts/great-parts-cel --signer-workflow great-parts/great-parts-cel/.github/workflows/release.yml --source-ref refs/tags/v2.1.0 --deny-self-hosted-runners
 ```
 
-The command checks the file as nuget.org gives it. If `gh` asks you to sign in, run `gh auth login` (or set `GH_TOKEN`) first. The check succeeds only for a package that the workflow `release.yml` of this repository built on a standard GitHub runner from the tag `v2.0.0`. For another version, replace `2.0.0` and `v2.0.0`; the other packages are checked the same way.
+The command checks the file as nuget.org gives it. If `gh` asks you to sign in, run `gh auth login` (or set `GH_TOKEN`) first. The check succeeds only for a package that the workflow `release.yml` of this repository built on a standard GitHub runner from the tag `v2.1.0`. For another version, replace `2.1.0` and `v2.1.0`; the other packages are checked the same way.
 
 ## How it is checked
 
@@ -102,7 +102,7 @@ Every pull request and every push to `main` runs [CI](.github/workflows/ci.yml):
 | `net10.0` | yes | yes | yes |
 | `net11.0` | yes | yes | yes |
 
-- In every cell the tests include the conformance tests of [cel-spec](https://github.com/cel-expr/cel-spec) at a pinned commit ([tests/cel-spec/COMMIT](tests/cel-spec/COMMIT)). A case that does not pass is in the [skip list](tests/Great.Parts.Cel.Conformance/CelSpec/skips.md) with its reason; the page [Conformance](docs/conformance.md) shows the result.
+- In every cell the tests include the conformance tests of [cel-conformance](https://github.com/cel-expr/cel-conformance) with the language of [cel-spec](https://github.com/cel-expr/cel-spec), each at a pinned commit ([tests/cel-spec/COMMIT](tests/cel-spec/COMMIT), [tests/cel-spec/LANGUAGE_COMMIT](tests/cel-spec/LANGUAGE_COMMIT)). A case that does not pass is in the [skip list](tests/Great.Parts.Cel.Conformance/CelSpec/skips.md) with its reason; the page [Conformance](docs/conformance.md) shows the result.
 - The Native AOT cells publish the test projects, run them and compare the test count with the JIT run.
 - The examples of this README and of `docs/` are compiled and run, and their output is compared with the output they show. The links are checked.
 - A differential run compares the library with cel-go on generated expressions on every push to `main` and every night, and a run of at least two hours on the commit of a release must pass before the release is published. A release also waits for every difference that is not analysed yet. Differences that have been analysed are listed in [known-differences.md](tests/Great.Parts.Cel.Conformance/Regression/known-differences.md); see [Conformance](docs/conformance.md#differential-run-against-cel-go).
@@ -120,7 +120,7 @@ Every pull request and every push to `main` runs [CI](.github/workflows/ci.yml):
 
 ## Documentation
 
-The documentation of a release is the content of this repository at the tag of the release, for example `v2.0.0`. The pages below and the links in the XML documentation of the packages point to the branch `main`, which can be newer than the version you use: open the page at the tag of your version.
+The documentation of a release is the content of this repository at the tag of the release, for example `v2.1.0`. The pages below and the links in the XML documentation of the packages point to the branch `main`, which can be newer than the version you use: open the page at the tag of your version.
 
 - [Getting Started](docs/getting-started.md): seven scenarios, from a first expression to a web service, each with a runnable sample.
 - [Samples](samples/): the projects of the scenarios, `SimpleEntry`, `EnvironmentAndJson`, `AppObject`, `ValidateOnSave`, `AppFunctions`, `WebService`, `CacheAndBulk`, and `FluentValidation`.

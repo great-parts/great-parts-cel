@@ -76,8 +76,8 @@ public sealed class OptionalCheckTests
         m[?'a'] => optional_type(int)
         optional.of({'a': 1})[?'a'] => optional_type(int)
         optional.of({'a': 1})['a'] => optional_type(int)
-        dyn([1])[?0] => dyn
-        dyn({'a': 1})[?'a'] => dyn
+        dyn([1])[?0] => optional_type(dyn)
+        dyn({'a': 1})[?'a'] => optional_type(dyn)
         [1, ?o] => list(int)
         [?n] => list(int)
         [?optional.none()] => list(dyn)
@@ -86,6 +86,8 @@ public sealed class OptionalCheckTests
         {?'a': optional.none()} => map(string, dyn)
         TestAllTypes{?single_int32: o} => cel.expr.conformance.proto3.TestAllTypes
         d.optMap(x, m[?x].or(x.?f)) => optional_type(optional_type(dyn))
+        d.optMap(x, x.?f.or(m[?x])) => optional_type(optional_type(dyn))
+        d.optFlatMap(v, v > 1u ? v.?a : optional.of(null)) => optional_type(dyn)
         o.optMap(x, x + 1) => optional_type(int)
         o.optMap(x, 'a') => optional_type(string)
         o.optMap(x, optional.of(x)) => optional_type(optional_type(int))
@@ -161,22 +163,21 @@ public sealed class OptionalCheckTests
     }
 
     // The arguments of a call are checked before its receiver, as cel-go v0.32.0 checks them (a probe of the oracle with the flags of
-    // the conformance runner, 2026-11-16): the variable of optMap over a dyn is a free type variable, the key of m[?x] binds it to
-    // string, and x.?f then selects from a string, as no overload of _?._ generalizes it to dyn; the case that has the selection as the
-    // argument is the row of the types above.
+    // the conformance runner, 2026-11-16): the variable of optMap over optional.none() is a free type variable, the key of m[?x] binds
+    // it to string, and x.?f then selects from a string, as no overload of _?._ generalizes it to dyn. Over a dyn the variable is
+    // dyn and the key binds nothing: those rows are in the types above.
     [Fact]
     public void ArgumentThatBindsTheVariable_IsCheckedBeforeTheReceiverThatReadsIt()
     {
-        AssertNoSuchField("d.optMap(x, x.?f.or(m[?x]))", ".?f", "undefined field 'f' in type 'string'");
+        AssertNoSuchField("optional.none().optMap(x, x.?f.or(m[?x]))", ".?f", "undefined field 'f' in type 'string'");
     }
 
-    // The condition binds the variable of optFlatMap over a dyn to uint, the first overload of > that fits, and v.?a selects from a uint:
-    // a check error. cel-go v0.33.4 gives the same error, naming int, since its checker does not filter the ordering across numeric
-    // types inside the body of a macro (the case 16745231 of seed 20261116: the type of the variable is not part of the comparison).
+    // The condition binds the free variable of optFlatMap over optional.none() to uint, the first overload of > that fits, and v.?a
+    // selects from a uint: a check error. Over a dyn the variable is dyn, and the expression checks: that row is in the types above.
     [Fact]
     public void SelectionFromTheVariableThatAnOrderingBoundToUInt_IsNoSuchField()
     {
-        AssertNoSuchField("d.optFlatMap(v, v > 1u ? v.?a : optional.of(null))", ".?a", "undefined field 'a' in type 'uint'");
+        AssertNoSuchField("optional.none().optFlatMap(v, v > 1u ? v.?a : optional.of(null))", ".?a", "undefined field 'a' in type 'uint'");
     }
 
     // The free variable of optMap over optional.none() is bound by the join of a list literal to the type of the first element that is not
