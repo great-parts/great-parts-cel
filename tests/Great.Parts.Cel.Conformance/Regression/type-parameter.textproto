@@ -1,0 +1,119 @@
+# Minimized cases of known divergences from cel-go in the type of a type parameter that a dyn argument stands against. The expectation of
+# each case is the answer of cel-go; a compile error of cel-go is an eval_error, since a SimpleTest cannot expect a compile error.
+
+name: "type_parameter"
+description: "The library makes a type parameter that a dyn argument stands against dyn; cel-go leaves it free and binds it by the context"
+section {
+  name: "dyn_argument"
+  description: "cel-go binds the free parameter to the type of the other operand, so it refuses the expression or keeps the overloads of one type only; the cel-spec cases type_deductions/dyn_type_parameter_unification require dyn, as the library types it"
+  test {
+    name: "conditional_in_a_macro"
+    description: "dyn_type_parameter(dyn) stage-mismatch"
+    expr: "(x1 ? optional.of(lx) : optional.of(x1))[?gp.q].optMap(v, [v, b2, v][3] ? v + duration('29s') : v).hasValue()"
+    type_env: {
+      name: "x1"
+      ident: {
+        type: {
+          dyn: {}
+        }
+      }
+    }
+    type_env: {
+      name: "lx"
+      ident: {
+        type: {
+          list_type: {
+            elem_type: {
+              dyn: {}
+            }
+          }
+        }
+      }
+    }
+    type_env: {
+      name: "b2"
+      ident: {
+        type: {
+          primitive: BOOL
+        }
+      }
+    }
+    type_env: {
+      name: "gp.q"
+      ident: {
+        type: {
+          primitive: INT64
+        }
+      }
+    }
+    bindings: {
+      key: "x1"
+      value: {
+        value: {
+          bytes_value: "zO"
+        }
+      }
+    }
+    bindings: {
+      key: "lx"
+      value: {
+        value: {
+          list_value: {
+            values: {
+              double_value: 1.0
+            }
+          }
+        }
+      }
+    }
+    bindings: {
+      key: "b2"
+      value: {
+        value: {
+          bool_value: false
+        }
+      }
+    }
+    bindings: {
+      key: "gp.q"
+      value: {
+        value: {
+          int64_value: 0
+        }
+      }
+    }
+    eval_error: {
+      errors: {
+        message: "found no matching overload for '_+_' applied to '(bool, duration)'"
+      }
+    }
+  }
+  test {
+    name: "conversion_of_a_value"
+    description: "dyn_type_parameter(dyn) we-value"
+    expr: "int(dyn(optional.of('1')).value())"
+    eval_error: {
+      errors: {
+        message: "no such overload: int(string)"
+      }
+    }
+  }
+  test {
+    name: "element_of_a_list"
+    description: "dyn_type_parameter(dyn) stage-mismatch"
+    expr: "[dyn(optional.of(1)).value(), true][0] + duration('1s')"
+    eval_error: {
+      errors: {
+        message: "found no matching overload for '_+_' applied to '(bool, duration)'"
+      }
+    }
+  }
+  test {
+    name: "optional_compared"
+    description: "dyn_type_parameter(dyn) we-error"
+    expr: "dyn([1])[?0] == 1"
+    value: {
+      bool_value: false
+    }
+  }
+}

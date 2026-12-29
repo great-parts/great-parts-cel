@@ -59,17 +59,18 @@ public sealed class SkipListTests
     // and an entry for a passing case is ENG802.
     private static readonly string[] SignaturesWithoutEntry =
     [
+        "dyn_type_parameter(dyn) stage-mismatch",
         "matches(string, error) stage-mismatch",
         "string_to_cidr(string) stage-mismatch",
         "string_to_ip(string) stage-mismatch",
     ];
 
-    // The 178 differences of the registry — map literals, a bytes value in a map, orderings of NaN with another kind, time (the hours, minutes and seconds of a duration through a float included), matches, the subtraction of the smallest duration,
+    // The 181 differences of the registry — map literals, a bytes value in a map, orderings of NaN with another kind, time (the hours, minutes and seconds of a duration through a float included), matches, the subtraction of the smallest duration,
     // durations beyond 64 bits of nanoseconds (a sum, a difference, the difference of two timestamps, a duration string and the sum of its terms),
     // messages of protobuf, a macro over an empty string or empty bytes, and the extension sets (the offset of indexOf and lastIndexOf, the constant of ip and cidr, the order of sort and sortBy, %s of bytes,
     // json.encode of a duration, of a timestamp, of U+007F in a string, a list and a map and of a map with a key that is not a string, the negation of a duration, has() and or of optional,
-    // the key of an index of an optional) — and
-    // the cases of the corpus that minimize them: one entry of the list for each signature but three, the entries in ordinal order.
+    // the key of an index of an optional, the free type parameter of cel-go where a dyn argument stands) — and
+    // the cases of the corpus that minimize them: one entry of the list for each signature but four, the entries in ordinal order.
     // The registry also has the differences of partial evaluation, whose signatures name an unknown outcome or argument: the cases
     // of the corpus are evaluated in full, so they have no case in the corpus and no entry in the list.
     [Fact]
@@ -83,8 +84,8 @@ public sealed class SkipListTests
 
         Assert.Empty(registry.Findings);
         Assert.Empty(list.Findings);
-        Assert.Equal(178, ofFullEvaluation.Length);
-        Assert.Equal(175, list.Entries.Count);
+        Assert.Equal(181, ofFullEvaluation.Length);
+        Assert.Equal(177, list.Entries.Count);
         Assert.Equal(
             ofFullEvaluation.Except(SignaturesWithoutEntry).Order(StringComparer.Ordinal),
             EntrySignatures(text).Order(StringComparer.Ordinal));

@@ -231,7 +231,9 @@ internal sealed class DivergenceSearch
             return null;
         }
 
-        string signature = channel.Prefix + Signature.Of(minimized, variantOutcome, referenceOutcome, divergenceKind, channel.Variant, channel.Reference);
+        string signature = OfFreeTypeParameter(channel, minimized, variantOutcome, referenceOutcome)
+            ? DynTwin.Node + " " + divergenceKind.Name()
+            : channel.Prefix + Signature.Of(minimized, variantOutcome, referenceOutcome, divergenceKind, channel.Variant, channel.Reference);
         Divergence divergence = new(signature, divergenceKind, minimized, variantOutcome, referenceOutcome, channel.ReferencePhrase, channel.VariantPhrase);
         if (known.Contains(signature))
         {
@@ -246,6 +248,19 @@ internal sealed class DivergenceSearch
 
         return divergence;
     }
+
+    // Whether the free type parameter of cel-go is the cause of a divergence of the sides on the text, in full or partial
+    // evaluation; an exchange of a checked expression has the types of one side on both, so it keeps the signature of its node.
+    private static bool OfFreeTypeParameter(Channel channel, GeneratedCase minimized, SideOutcome library, SideOutcome oracle) =>
+        channel.Exchange is null && DynTwin.Explains(
+            minimized,
+            library,
+            oracle,
+            twin =>
+            {
+                (SideOutcome twinLibrary, SideOutcome twinOracle, _) = Outcomes(channel, twin);
+                return (twinLibrary, twinOracle);
+            });
 
     // Which side of the comparison varies: each side evaluates the original text and the minimized text again, with the same bindings,
     // RepeatsOfUnstableCase times, and varies when one of the runs gives an outcome that differs from the outcome the side gave when the
