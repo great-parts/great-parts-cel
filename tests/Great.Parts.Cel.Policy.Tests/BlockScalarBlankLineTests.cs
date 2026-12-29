@@ -177,42 +177,43 @@ public sealed class BlockScalarBlankLineTests
 
     // A line break of YAML before the indentation of a line is an empty line of the block: the block goes on. In the text a
     // carriage return without a line feed and the next line character are a line feed, as in the YAML value.
+    // The characters are given as numbers: the generator of xunit for Native AOT writes a char of a line break as it is.
     [Theory]
-    [InlineData('\r', '\n')]
-    [InlineData((char)0x85, '\n')]
-    [InlineData((char)0x2028, (char)0x2028)]
-    [InlineData((char)0x2029, (char)0x2029)]
-    public static void LineBreakBeforeTheIndentationOfALine_DoesNotEndTheBlock(char lineBreak, char written)
+    [InlineData(0x0D, 0x0A)]
+    [InlineData(0x85, 0x0A)]
+    [InlineData(0x2028, 0x2028)]
+    [InlineData(0x2029, 0x2029)]
+    public static void LineBreakBeforeTheIndentationOfALine_DoesNotEndTheBlock(int lineBreak, int written)
     {
         foreach (string indentation in new[] { string.Empty, "  " })
         {
-            string document = "rule:\n  match:\n    - output: |\n        a\n" + indentation + lineBreak
+            string document = "rule:\n  match:\n    - output: |\n        a\n" + indentation + (char)lineBreak
                 + "        b\n      condition: \"true\"";
 
-            Assert.Equal("        a\n" + indentation + written + "        b", OutputText(document));
+            Assert.Equal("        a\n" + indentation + (char)written + "        b", OutputText(document));
         }
     }
 
     [Theory]
-    [InlineData('\r')]
-    [InlineData((char)0x85)]
-    [InlineData((char)0x2028)]
-    [InlineData((char)0x2029)]
-    public static void IndicatorLineEndedByAnyLineBreak_KeepsTheFirstLineOfTheBlock(char lineBreak)
+    [InlineData(0x0D)]
+    [InlineData(0x85)]
+    [InlineData(0x2028)]
+    [InlineData(0x2029)]
+    public static void IndicatorLineEndedByAnyLineBreak_KeepsTheFirstLineOfTheBlock(int lineBreak)
     {
-        string document = "rule:\n  match:\n    - output: |" + lineBreak + "        a\n        b\n      condition: \"true\"";
+        string document = "rule:\n  match:\n    - output: |" + (char)lineBreak + "        a\n        b\n      condition: \"true\"";
 
         Assert.Equal("        a\n        b", OutputText(document));
     }
 
     [Theory]
-    [InlineData('\r')]
-    [InlineData((char)0x85)]
-    [InlineData((char)0x2028)]
-    [InlineData((char)0x2029)]
-    public static void LineAfterTheBlock_IsNotAPartOfTheText_AfterAnyLineBreak(char lineBreak)
+    [InlineData(0x0D)]
+    [InlineData(0x85)]
+    [InlineData(0x2028)]
+    [InlineData(0x2029)]
+    public static void LineAfterTheBlock_IsNotAPartOfTheText_AfterAnyLineBreak(int lineBreak)
     {
-        string document = "rule:\n  match:\n    - output: |\n        a" + lineBreak + "      condition: \"true\"";
+        string document = "rule:\n  match:\n    - output: |\n        a" + (char)lineBreak + "      condition: \"true\"";
 
         Assert.Equal("        a", OutputText(document));
     }
