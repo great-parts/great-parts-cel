@@ -297,7 +297,7 @@ internal static class ProfileValues
 
     /// <summary>
     /// A value whose maps, also those inside a list or a map, hold at most one entry, the first: the binding of a variable that the
-    /// argument of <c>json.encode</c> reads is such, since cel-go v0.33.4 writes the entries of a map in the order of a Go map,
+    /// argument of <c>json.encode</c> reads is such, since cel-go v0.33.5 writes the entries of a map in the order of a Go map,
     /// which is random; a value without a map of two entries or more is returned as it is.
     /// </summary>
     /// <param name="value">The value.</param>

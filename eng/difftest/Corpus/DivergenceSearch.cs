@@ -218,7 +218,7 @@ internal sealed class DivergenceSearch
             candidate => Classify(channel, candidate),
             (macro, instance) => AcceptsBodyInstance(channel, macro, instance),
             candidate => LibraryValue(channel, candidate),
-            candidate => StepKindOf(channel, candidate));
+            new FoldStepChecks(candidate => StepKindOf(channel, candidate), (macro, step) => AcceptsFoldStep(channel, macro, step)));
         (SideOutcome variantOutcome, SideOutcome referenceOutcome, DivergenceKind? kind) = Outcomes(channel, minimized);
         if (kind is not { } divergenceKind)
         {
@@ -337,13 +337,21 @@ internal sealed class DivergenceSearch
     private bool AcceptsBodyInstance(Channel channel, GeneratedCase macro, GeneratedCase instance) =>
         SignatureOf(channel, instance) is { } signature && (known.Contains(signature) || signature == SignatureOf(channel, macro));
 
+    // The step of a fold stands for one cause: an error of the library where cel-go gives unknown parts. It replaces the macro
+    // only when the macro and the minimized step both diverge so, and the step has the signature of that cause, known in the
+    // registry, or the signature of the macro. A macro that diverges in another way stays the macro.
+    private bool AcceptsFoldStep(Channel channel, GeneratedCase macro, GeneratedCase step) =>
+        SignatureOfErrorForUnknown(channel, macro) is { } ofMacro
+        && SignatureOfErrorForUnknown(channel, step) is { } ofStep
+        && (ofStep == ofMacro || (ofStep.EndsWith(KnownSignatures.UnknownBeforeError, StringComparison.Ordinal) && known.Contains(ofStep)));
+
     // The value of a case on the library, which gives the elements of a macro range that is not a literal; the range agrees on
     // both sides, since the descent has compared it as a child before. In partial evaluation it is the value on the unknown data.
     private static Value? LibraryValue(Channel channel, GeneratedCase generated) => channel.Values.Evaluate(generated.Text, generated.Bindings).Result;
 
-    // What an instance of the transform of map, transformList or transformMapEntry, or of the key of sortBy, gives, for the step of the fold: a value, unknown parts or an error
-    // of evaluation that the two sides give alike, else other (Minimizer.FoldStep). Unknown parts come only in partial evaluation, so
-    // the ordinary check builds no step.
+    // What an instance of the transform or of the predicate of map, transformList or transformMapEntry, or of the key of sortBy,
+    // gives, for the step of the fold: a value, unknown parts or an error of evaluation that the two sides give alike, else other
+    // (Minimizer.FoldStep). Unknown parts come only in partial evaluation, so the ordinary check builds no step.
     private static StepKind StepKindOf(Channel channel, GeneratedCase generated)
     {
         (SideOutcome variantOutcome, _, DivergenceKind? kind) = Outcomes(channel, generated);
@@ -361,13 +369,19 @@ internal sealed class DivergenceSearch
         };
     }
 
-    private static string? SignatureOf(Channel channel, GeneratedCase generated)
+    private static string? SignatureOf(Channel channel, GeneratedCase generated) => SignatureOf(channel, generated, Outcomes(channel, generated));
+
+    // The signature of a case on which the library gives an error of evaluation and cel-go unknown parts; null for any other case.
+    private static string? SignatureOfErrorForUnknown(Channel channel, GeneratedCase generated)
     {
-        (SideOutcome variantOutcome, SideOutcome referenceOutcome, DivergenceKind? kind) = Outcomes(channel, generated);
-        return kind is { } divergenceKind
-            ? channel.Prefix + Signature.Of(generated, variantOutcome, referenceOutcome, divergenceKind, channel.Variant, channel.Reference)
-            : null;
+        (SideOutcome Variant, SideOutcome Reference, DivergenceKind? Kind) outcomes = Outcomes(channel, generated);
+        return outcomes.Variant.Class == OutcomeClass.EvaluationError && outcomes.Reference.IsUnknown ? SignatureOf(channel, generated, outcomes) : null;
     }
+
+    private static string? SignatureOf(Channel channel, GeneratedCase generated, (SideOutcome Variant, SideOutcome Reference, DivergenceKind? Kind) outcomes) =>
+        outcomes.Kind is { } divergenceKind
+            ? channel.Prefix + Signature.Of(generated, outcomes.Variant, outcomes.Reference, divergenceKind, channel.Variant, channel.Reference)
+            : null;
 
     private static (SideOutcome Variant, SideOutcome Reference, DivergenceKind? Kind) Outcomes(Channel channel, GeneratedCase generated)
     {

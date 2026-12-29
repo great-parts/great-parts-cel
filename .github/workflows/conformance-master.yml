@@ -1,11 +1,12 @@
-# The cel-spec suite on the data of the last commit of the master branch of cel-expr/cel-spec (docs/design/conformance.md, "Run on master").
+# The cel-spec suite on the data of the last commit of the main branch of cel-expr/cel-conformance, the repository of the test data of
+# CEL, with the protos of the language of the master branch of cel-expr/cel-spec (docs/design/conformance.md, "Run on master").
 # Every night and by hand. The pinned data of tests/cel-spec/ is replaced in the workspace of the run, and nothing is committed to the
 # main branch. The skip list of the pinned commit does not apply to master: the list of the workspace is empty, so every case that
 # fails is reported (ENG801), and no entry gives ENG802 or ENG804. The result is the line "cel-spec master <SHA>: N/M passed, <date>"
 # of the step summary.
 # A failed case does not fail the workflow: it is red when the build fails, the process of the run falls or the summary line is missing.
-# The report of the run (report.json and report.md: the date and the time in UTC, the commit of cel-spec, the commit of this repository,
-# the result) is the artifact conformance-master-report; the job `publish` commits it to the branch `reports`
+# The report of the run (report.json and report.md: the date and the time in UTC, the commits of cel-conformance and of cel-spec, the
+# commit of this repository, the result) is the artifact conformance-master-report; the job `publish` commits it to the branch `reports`
 # (publish-report.yml, docs/design/eng-release.md, "Reports of the runs"). Only that job has the permission `contents: write`.
 #
 # The same file runs the CEL Policy suite on the last commit of the main branch of cel-expr/cel-policy, in the jobs
@@ -50,22 +51,28 @@ jobs:
           global-json-file: global.json
           dotnet-version: 10.0.x
 
-      # The last commit of master, without the history. The data of the pinned commit is replaced file for file as tests/cel-spec/
-      # holds it: tests/simple/testdata, the .proto files, doc/langdef.md, LICENSE and COMMIT, which names the commit of master.
-      - name: Take the data of cel-spec master
+      # The last commits of the two repositories, without the history. The data of the pinned commit is replaced file for file as
+      # tests/cel-spec/ holds it. From cel-conformance: tests/simple/testdata, the .proto files of the test messages and of the suite
+      # format, LICENSE and COMMIT, which names the commit of cel-conformance. From cel-spec: the .proto files of the language
+      # (proto/cel/expr) and doc/langdef.md; its commit goes to the report only.
+      - name: Take the data of the cel-spec suite
         run: |
           set -eu
-          master="$RUNNER_TEMP/cel-spec-master"
-          git clone --depth 1 --branch master https://github.com/cel-expr/cel-spec.git "$master"
+          data="$RUNNER_TEMP/cel-conformance"
+          language="$RUNNER_TEMP/cel-spec"
+          git clone --depth 1 --branch main https://github.com/cel-expr/cel-conformance.git "$data"
+          git clone --depth 1 --branch master https://github.com/cel-expr/cel-spec.git "$language"
           spec=tests/cel-spec
           rm -rf "$spec/tests" "$spec/proto" "$spec/doc" "$spec/LICENSE" "$spec/COMMIT"
           mkdir -p "$spec/tests/simple" "$spec/doc"
-          cp -R "$master/tests/simple/testdata" "$spec/tests/simple/testdata"
-          cp -R "$master/proto" "$spec/proto"
-          cp "$master/doc/langdef.md" "$spec/doc/langdef.md"
-          cp "$master/LICENSE" "$spec/LICENSE"
-          git -C "$master" rev-parse HEAD > "$spec/COMMIT"
-          echo "cel-spec master $(git -C "$master" rev-parse --short=7 HEAD)"
+          cp -R "$data/tests/simple/testdata" "$spec/tests/simple/testdata"
+          cp -R "$language/proto" "$spec/proto"
+          cp -R "$data/proto/." "$spec/proto/"
+          cp "$language/doc/langdef.md" "$spec/doc/langdef.md"
+          cp "$data/LICENSE" "$spec/LICENSE"
+          git -C "$data" rev-parse HEAD > "$spec/COMMIT"
+          git -C "$language" rev-parse HEAD > "$RUNNER_TEMP/cel-spec-commit"
+          echo "cel-conformance $(git -C "$data" rev-parse --short=7 HEAD), cel-spec $(git -C "$language" rev-parse --short=7 HEAD)"
           find "$spec/tests/simple/testdata" -name '*.textproto' | wc -l
 
       # The skip list of the pinned commit relates to that commit only: the list of the run has the table and no entries.
@@ -127,9 +134,10 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # The log of the suite and the data of the run give the report. tests/cel-spec/COMMIT names the full commit of master.
+      # The log of the suite and the data of the run give the report. tests/cel-spec/COMMIT names the full commit of cel-conformance, the
+      # file of the run temporary directory that of cel-spec.
       - name: Report
-        run: node .github/scripts/conformance-report.mjs --log "$RUNNER_TEMP/conformance-master.txt" --commit-file tests/cel-spec/COMMIT --output report
+        run: node .github/scripts/conformance-report.mjs --log "$RUNNER_TEMP/conformance-master.txt" --commit-file tests/cel-spec/COMMIT --language-commit-file "$RUNNER_TEMP/cel-spec-commit" --output report
 
       - name: Report (artifact)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

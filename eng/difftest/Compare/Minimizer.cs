@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -22,7 +23,7 @@ internal enum NodeVerdict
     Diverges,
 }
 
-/// <summary>What an instance of the transform of <c>map</c>, <c>transformList</c>, <c>transformMapEntry</c> or the key of <c>sortBy</c> gives on both sides, for <see cref="Minimizer.FoldStep"/>.</summary>
+/// <summary>What an instance of the transform or of the predicate of <c>map</c>, <c>transformList</c>, <c>transformMapEntry</c> or of the key of <c>sortBy</c> gives on both sides, for <see cref="Minimizer.FoldStep"/>.</summary>
 internal enum StepKind
 {
     /// <summary>Both sides give the same value.</summary>
@@ -37,6 +38,17 @@ internal enum StepKind
     /// <summary>The sides diverge, a side does not compile the instance, or the outcomes agree in another way.</summary>
     Other,
 }
+
+/// <summary>What the step of the fold asks of the sides (<see cref="Minimizer.FoldStep"/>).</summary>
+/// <param name="KindOf">
+/// What an instance of the transform or of the predicate of <c>map</c>, <c>transformList</c> or <c>transformMapEntry</c>, or of
+/// the key of <c>sortBy</c>, gives on both sides; called for these instances and only when no body instance is accepted.
+/// </param>
+/// <param name="Accepts">
+/// Whether the minimized step, which diverges, replaces the macro at the root: its arguments are the macro and the step after its
+/// own minimization. The step stands for one cause of a divergence, so this is narrower than the rule for a body instance.
+/// </param>
+internal sealed record FoldStepChecks(Func<GeneratedCase, StepKind> KindOf, Func<GeneratedCase, GeneratedCase, bool> Accepts);
 
 /// <summary>
 /// Shrinks a divergent case (docs/design/eng-difftest.md, "Outcomes and signatures", "Minimization") by a deterministic
@@ -53,11 +65,13 @@ internal enum StepKind
 /// element of the range (both variables of a macro of two variables), or with a zero literal when the range is empty; then each
 /// closed node of the body. When no instance of a body is accepted and the root is <c>map</c>, <c>transformList</c>,
 /// <c>transformMapEntry</c> or <c>sortBy</c>, the one
-/// instance of the step of its fold is tried: the sum of two lists of one instance of the transform each, the first that is
-/// unknown and the next that is an error (<see cref="FoldStep"/>). A case is
-/// smaller than another when it has fewer macro nodes, or as many and a shorter text. Each node below the root is classified
-/// at most once by the descent from a root. The result depends on the case and the outcomes of the sides alone, not on time or
-/// on random choices, so the same case gives the same minimized case and the same signature. A failed side ends the
+/// instance of the step of its fold is tried: the sum of two lists, of the node that made the accumulator unknown (an instance
+/// of the transform or of the predicate) and of the next instance of the transform that is an error
+/// (<see cref="FoldStep"/>). It replaces the root only when <see cref="FoldStepChecks.Accepts"/> says so. A case is
+/// smaller than another when it has fewer macro nodes, or as many and a shorter text. The step of a fold need not be smaller,
+/// since it may hold the macros of the transform twice, so it is the last move of the descent. Each node below the root is
+/// classified at most once by the descent from a root. The result depends on the case and the outcomes of the sides alone, not
+/// on time or on random choices, so the same case gives the same minimized case and the same signature. A failed side ends the
 /// minimization with its exception.
 /// </summary>
 internal static class Minimizer
@@ -85,28 +99,42 @@ internal static class Minimizer
     /// macro that is not a literal, whose elements are those of its value (<see cref="BodyInstances"/>).
     /// <see langword="null"/> means that such a range has no body instances.
     /// </param>
-    /// <param name="stepKind">
-    /// What an instance of the transform of <c>map</c>, <c>transformList</c> or <c>transformMapEntry</c>, or of the key of
-    /// <c>sortBy</c>, gives on both sides, for the step of the fold (<see cref="FoldStep"/>); called for the instances of the transform and only when no body instance is accepted.
-    /// <see langword="null"/> means that a macro has no instance of the step of its fold.
+    /// <param name="foldStep">
+    /// What the step of the fold asks of the sides (<see cref="FoldStep"/>). <see langword="null"/> means that a macro has no
+    /// instance of the step of its fold.
     /// </param>
     /// <returns>The divergent case whose root has no divergent node under it and no accepted body instance.</returns>
-    /// <exception cref="IOException">An <see cref="IOException"/> of <paramref name="classify"/>, <paramref name="accepts"/>, <paramref name="rangeValue"/> or <paramref name="stepKind"/>, after which it is not called again.</exception>
-    /// <exception cref="SideFailureException">A <see cref="SideFailureException"/> of <paramref name="classify"/>, <paramref name="accepts"/>, <paramref name="rangeValue"/> or <paramref name="stepKind"/>, after which it is not called again.</exception>
+    /// <exception cref="IOException">An <see cref="IOException"/> of <paramref name="classify"/>, <paramref name="accepts"/>, <paramref name="rangeValue"/> or <paramref name="foldStep"/>, after which it is not called again.</exception>
+    /// <exception cref="SideFailureException">A <see cref="SideFailureException"/> of <paramref name="classify"/>, <paramref name="accepts"/>, <paramref name="rangeValue"/> or <paramref name="foldStep"/>, after which it is not called again.</exception>
     internal static GeneratedCase Minimize(
         GeneratedCase divergent,
         Func<GeneratedCase, NodeVerdict> classify,
         Func<GeneratedCase, GeneratedCase, bool>? accepts = null,
         Func<GeneratedCase, Value?>? rangeValue = null,
-        Func<GeneratedCase, StepKind>? stepKind = null)
+        FoldStepChecks? foldStep = null) => Descend(divergent, classify, accepts, rangeValue, foldStep).Case;
+
+    // The descent from a root, and whether its last move was the step of a fold. That move may give a case that is no smaller
+    // than the one before it, so it ends this descent and every descent that takes its result; every other move makes the case
+    // smaller, which is what ends the descent.
+    private static (GeneratedCase Case, bool Stepped) Descend(
+        GeneratedCase divergent,
+        Func<GeneratedCase, NodeVerdict> classify,
+        Func<GeneratedCase, GeneratedCase, bool>? accepts,
+        Func<GeneratedCase, Value?>? rangeValue,
+        FoldStepChecks? foldStep)
     {
         GeneratedCase current = divergent;
-        while (Next(current, classify, accepts, rangeValue, stepKind) is { } next)
+        while (Next(current, classify, accepts, rangeValue, foldStep) is { } next)
         {
-            current = next;
+            if (next.Stepped)
+            {
+                return next;
+            }
+
+            current = next.Case;
         }
 
-        return current;
+        return (current, false);
     }
 
     /// <summary>
@@ -217,31 +245,36 @@ internal static class Minimizer
 
     /// <summary>
     /// The instance of the step of the fold of <c>map</c>, <c>transformList</c>, <c>transformMapEntry</c> or <c>sortBy</c> in which
-    /// cel-go and the library part: <c>[a] + [b]</c> with <c>a</c> the first instance of the transform (for <c>sortBy</c>, of the
-    /// key) that is unknown on both sides and <c>b</c> the next that is an error on both. The fold adds <c>[transform]</c> to the
-    /// accumulator at each element, and cel-go returns the unknown first operand of a binary function after it has evaluated the
-    /// second and dropped its error, so an unknown element followed by an error element gives the unknown, where the library gives
-    /// the error. The step of <c>transformMapEntry</c> in cel-go is <c>@mapInsert</c> with two arguments, and <c>sortBy</c> keeps
-    /// its keys by <c>map</c>, so both go through the same binary function; <c>transformMap</c> is not among them, its step has
-    /// three arguments, for which cel-go gives the error first. The instances of the bodies agree one by one and the divergence is
-    /// in their sum alone, so without this instance the case stays the macro. The instances of the transform are the element of the
-    /// range in place of the variable, as in <see cref="BodyInstances"/>, but only for a list: a literal of at least two elements
-    /// without optional elements, whose nodes are in parentheses, or in <c>dyn()</c> when the range is, and once more in
-    /// <c>dyn()</c> when its elements are literals of two types; or any other range whose value is a list of at least two elements,
-    /// read as <c>range[i]</c>. A map has no order that cel-go keeps, so it gives none. The elements are taken in order; one that a
-    /// predicate of the macro leaves out is skipped, and a predicate that is not a value of <c>bool</c> on the library (an error,
-    /// unknown parts, a compile error) gives no instance, since the step of that element is no plain append. No instance either
-    /// when an instance of the transform is of another kind than a value, unknown parts or an error on both sides (it diverges, or
-    /// a side does not compile it), when an error comes before the first unknown element (both sides give that error), or when
-    /// there is no unknown element or no error element after it: a divergence of such an instance is the one of that case and is
-    /// not hidden by the sum.
+    /// cel-go and the library part: <c>[a] + [b]</c> with <c>a</c> the node that made the accumulator unknown and <c>b</c> the next
+    /// instance of the transform (for <c>sortBy</c>, of the key) that is an error on both sides. The fold adds <c>[transform]</c>
+    /// to the accumulator at each element, and cel-go returns the unknown first operand of a binary function after it has evaluated
+    /// the second and dropped its error, so an unknown accumulator followed by an error element gives the unknown, where the
+    /// library gives the error. The sides stay apart only while no later element gives them one accumulator again: a predicate that
+    /// is unknown or an error is the accumulator of both, whatever each held, so the sum found before it is dropped. The
+    /// accumulator becomes unknown by an instance of the transform that is unknown on both sides, when it was a value, or by an
+    /// instance of the predicate that is unknown, whatever it was, since a conditional with an unknown condition is that unknown
+    /// on both sides; in the second case both operands of the sum are in <c>dyn()</c>, as the type of a predicate need not be that
+    /// of the transform. A predicate that is an error makes the accumulator an error on both sides. So does an entry of
+    /// <c>transformMapEntry</c> that cannot be put into the map of the accumulator: the value of its transform is no map, or has a
+    /// key that an element before it put in. The step of <c>transformMapEntry</c> in cel-go is <c>@mapInsert</c> with two
+    /// arguments, and <c>sortBy</c> keeps its keys by <c>map</c>, so both go through the same binary function;
+    /// <c>transformMap</c> is not among them, its step has three arguments, for which cel-go gives the error first. The instances of the bodies agree one by one and the divergence is in their sum
+    /// alone, so without this instance the case stays the macro. The instances are the element of the range in place of the
+    /// variable, as in <see cref="BodyInstances"/>, but only for a list: a literal of at least two elements without optional
+    /// elements, whose nodes are in parentheses, or in <c>dyn()</c> when the range is, and once more in <c>dyn()</c> when its
+    /// elements are literals of two types; or any other range whose value is a list of at least two elements, read as
+    /// <c>range[i]</c>. A map has no order that cel-go keeps, so it gives none. The elements are taken in order; one that the
+    /// predicate leaves out is skipped. No instance when an instance of the transform or of the predicate is of another kind than
+    /// a value, unknown parts or an error on both sides (it diverges, or a side does not compile it), when the value of the
+    /// predicate is no <c>bool</c>, or when the sides do not part after the last element: a divergence of such a macro is its own
+    /// and is not hidden by the sum.
     /// </summary>
     /// <param name="node">The node.</param>
     /// <param name="rangeValue">
-    /// The value of a node on the library, <see langword="null"/> when it gives none: of the range, when it is no literal, and of
-    /// each predicate.
+    /// The value of a node on the library, <see langword="null"/> when it gives none: of the range, when it is no literal, of
+    /// each predicate that is a value on both sides, and of each transform of <c>transformMapEntry</c> that is one.
     /// </param>
-    /// <param name="kindOf">What an instance of the transform gives on both sides.</param>
+    /// <param name="kindOf">What an instance of the transform or of the predicate gives on both sides.</param>
     /// <returns>The instance; <see langword="null"/> for a node that is none of the four macros, and when there is none.</returns>
     internal static Expr? FoldStep(Expr node, Func<Expr, Value?> rangeValue, Func<Expr, StepKind> kindOf)
     {
@@ -261,62 +294,123 @@ internal static class Minimizer
         return null;
     }
 
-    // The sum of the first unknown instance of the transform and the next error one over the elements of a form; null when there is
-    // none or an instance rules the sum out (FoldStep).
+    // The sum in which the fold of the library parts from that of cel-go, found by following the accumulator over the elements of
+    // a form as both sides have it; null when they do not part after the last element or an instance rules the sum out (FoldStep).
+    // The fold has one predicate at most, before the transform.
     private static Call? FoldStepOver(
         Comprehension macro,
         IReadOnlyList<IReadOnlyDictionary<string, Expr>> form,
         Func<Expr, Value?> rangeValue,
         Func<Expr, StepKind> kindOf)
     {
+        Expr? condition = macro.Arguments.Count > 1 ? macro.Arguments[0] : null;
         Expr transform = macro.Arguments[^1];
-        List<(StepKind Kind, Expr Body)> steps = [];
+
+        // The keys put into the map that transformMapEntry builds; null for a fold of a list, which takes any element.
+        HashSet<string>? keys = macro.Macro == TransformMapEntry ? new HashSet<string>(StringComparer.Ordinal) : null;
+        Accumulator accumulator = default;
+        Call? step = null;
         foreach (IReadOnlyDictionary<string, Expr> replacements in form)
         {
-            if (Selects(macro, replacements, rangeValue) is not { } selected)
+            Expr? predicate = condition is null ? null : Replace(condition, replacements);
+            switch (Selects(predicate, rangeValue, kindOf))
             {
-                return null;
-            }
+                case Selection.RulesOut:
+                    return null;
+                case Selection.Unknown:
+                    // The conditional gives both sides its predicate, whatever each accumulator held: they are apart no longer.
+                    accumulator = new Accumulator(predicate, ByPredicate: true, Failed: false);
+                    step = null;
+                    break;
+                case Selection.Error:
+                    accumulator = new Accumulator(Unknown: null, ByPredicate: false, Failed: true);
+                    step = null;
+                    break;
+                case Selection.Appends:
+                    Expr body = Replace(transform, replacements);
+                    StepKind kind = kindOf(body);
+                    if (kind == StepKind.Other)
+                    {
+                        return null;
+                    }
 
-            if (!selected)
-            {
-                continue;
+                    // The elements after the sum are still followed: a divergence of one of them is not hidden by it, and the
+                    // predicate of one of them may drop it.
+                    step ??= accumulator.Parting(kind, body);
+                    accumulator = accumulator.After(Inserts(keys, kind, body, rangeValue) ? kind : StepKind.Error, body);
+                    break;
+                default:
+                    break;
             }
-
-            Expr body = Replace(transform, replacements);
-            StepKind kind = kindOf(body);
-            if (kind == StepKind.Other)
-            {
-                return null;
-            }
-
-            steps.Add((kind, body));
         }
 
-        // The first error must come after the first unknown element: an error before it is the result of both sides.
-        int unknown = steps.FindIndex(step => step.Kind == StepKind.Unknown);
-        int error = steps.FindIndex(step => step.Kind == StepKind.Error);
-        return unknown >= 0 && error > unknown
-            ? new Call(ProfileTables.Add, [new ListLiteral([steps[unknown].Body], TrailingComma: false), new ListLiteral([steps[error].Body], TrailingComma: false)])
-            : null;
+        return step;
     }
 
-    // Whether the predicates of the macro, in order, select the element that the replacements stand for: all of them give true on the
-    // library; null when one gives no value of bool.
-    private static bool? Selects(Comprehension macro, IReadOnlyDictionary<string, Expr> replacements, Func<Expr, Value?> rangeValue)
-    {
-        bool selected = true;
-        foreach (Expr predicate in macro.Arguments.Take(macro.Arguments.Count - 1))
-        {
-            if (rangeValue(Replace(predicate, replacements)) is not { KindCase: Value.KindOneofCase.BoolValue } outcome)
-            {
-                return null;
-            }
+    // Whether the accumulator takes an element whose transform is of this kind. False only for transformMapEntry, for which the
+    // keys are given, and a value that cannot be put into its map: it is no map, or has a key that an element before it put in.
+    // Both sides give an error then, so an accumulator that is a map is an error from there.
+    private static bool Inserts(HashSet<string>? keys, StepKind kind, Expr body, Func<Expr, Value?> rangeValue) =>
+        keys is null
+        || kind != StepKind.Value
+        || (rangeValue(body) is { KindCase: Value.KindOneofCase.MapValue } map && map.MapValue.Entries.All(entry => keys.Add(KeyText(entry.Key))));
 
-            selected &= outcome.BoolValue;
+    // A key of a map as both sides tell keys apart: an int and a uint of one number are one key.
+    private static string KeyText(Value key) => key.KindCase switch
+    {
+        Value.KindOneofCase.Int64Value => string.Create(CultureInfo.InvariantCulture, $"n{key.Int64Value}"),
+        Value.KindOneofCase.Uint64Value => string.Create(CultureInfo.InvariantCulture, $"n{key.Uint64Value}"),
+        Value.KindOneofCase.BoolValue => key.BoolValue ? "true" : "false",
+        _ => "s" + key.StringValue,
+    };
+
+    // What the predicate of the macro, none when it has none, makes of an element.
+    private static Selection Selects(Expr? predicate, Func<Expr, Value?> rangeValue, Func<Expr, StepKind> kindOf)
+    {
+        if (predicate is null)
+        {
+            return Selection.Appends;
         }
 
-        return selected;
+        return kindOf(predicate) switch
+        {
+            StepKind.Unknown => Selection.Unknown,
+            StepKind.Error => Selection.Error,
+            StepKind.Value when rangeValue(predicate) is { KindCase: Value.KindOneofCase.BoolValue } outcome =>
+                outcome.BoolValue ? Selection.Appends : Selection.Skips,
+            _ => Selection.RulesOut,
+        };
+    }
+
+    private enum Selection
+    {
+        Appends,
+        Skips,
+        Unknown,
+        Error,
+        RulesOut,
+    }
+
+    // The accumulator of a fold as both sides have it: a list (a map for transformMapEntry), unless the node Unknown made it
+    // unknown or it is an error. Once the sides are apart, this is the accumulator of cel-go; that of the library is the error.
+    private readonly record struct Accumulator(Expr? Unknown, bool ByPredicate, bool Failed)
+    {
+        // The sum that stands for the element that adds its transform, when it is the one in which the sides part: an error after
+        // an unknown accumulator. The operands are in dyn() when the unknown one is a predicate, a bool.
+        internal Call? Parting(StepKind kind, Expr body) =>
+            kind == StepKind.Error && Unknown is { } unknown
+                ? new Call(ProfileTables.Add, [Operand(unknown), Operand(body)])
+                : null;
+
+        // The accumulator after an element adds its transform: a list takes its kind; an error stays.
+        internal Accumulator After(StepKind kind, Expr body) => kind switch
+        {
+            StepKind.Unknown when Unknown is null && !Failed => new Accumulator(body, ByPredicate: false, Failed: false),
+            StepKind.Error when Unknown is null => this with { Failed = true },
+            _ => this,
+        };
+
+        private ListLiteral Operand(Expr node) => new([ByPredicate ? WrapInDyn(node) : node], TrailingComma: false);
     }
 
     // The forms of the elements of the range of a macro, each with the replacements of the variables for every element in order,
@@ -399,18 +493,19 @@ internal static class Minimizer
     /// on which both sides give an error (<see cref="FirstDivergent"/>), without any condition; else the first accepted instance
     /// of a body of the macro at the root, which is asked for only if nothing was found; else the instance of the step of the fold
     /// of <c>map</c>, <c>transformList</c>, <c>transformMapEntry</c> or <c>sortBy</c> (<see cref="FoldStep"/>), which is asked for only if no instance of a body was
-    /// accepted; <see langword="null"/> when there is none.
+    /// accepted; <see langword="null"/> when there is none. The next case comes with whether it was reached by the step of a
+    /// fold, here or in the descent of the instance.
     /// </summary>
-    private static GeneratedCase? Next(
+    private static (GeneratedCase Case, bool Stepped)? Next(
         GeneratedCase current,
         Func<GeneratedCase, NodeVerdict> classify,
         Func<GeneratedCase, GeneratedCase, bool>? accepts,
         Func<GeneratedCase, Value?>? rangeValue,
-        Func<GeneratedCase, StepKind>? stepKind)
+        FoldStepChecks? foldStep)
     {
         if (FirstDivergent(current, classify) is { } found)
         {
-            return found;
+            return (found, false);
         }
 
         if (accepts is null)
@@ -418,8 +513,8 @@ internal static class Minimizer
             return null;
         }
 
-        // An instance is asked for only when it is smaller than the case: fewer macro nodes, or as many and a shorter text.
-        // This is what ends the descent.
+        // An instance of a body is asked for only when it is smaller than the case: fewer macro nodes, or as many and a shorter
+        // text. This is what ends the descent.
         int macros = MacroNodes(current.Expression);
         int length = current.Text.Length;
         Value? ValueOfRange(Expr range) => rangeValue?.Invoke(current with { Expression = range });
@@ -427,33 +522,33 @@ internal static class Minimizer
         {
             if (IsSmaller(instance, macros, length) && classify(instance) == NodeVerdict.Diverges)
             {
-                GeneratedCase reduced = Minimize(instance, classify, accepts, rangeValue, stepKind);
-                if (accepts(current, reduced))
+                (GeneratedCase Case, bool Stepped) reduced = Descend(instance, classify, accepts, rangeValue, foldStep);
+                if (accepts(current, reduced.Case))
                 {
                     return reduced;
                 }
             }
         }
 
-        return FoldStepCase(current, classify, accepts, rangeValue, stepKind, macros, length);
+        return FoldStepCase(current, classify, accepts, rangeValue, foldStep) is { } stepped ? (stepped, true) : null;
     }
 
-    // The instance of the step of the fold, when it makes the case smaller, diverges and is accepted as an instance of a body is.
+    // The instance of the step of the fold, when it diverges and is accepted by its own rule. It need not be smaller
+    // than the case: it holds the macros of the transform twice, so a transform with a macro gives a sum with as many macros as
+    // the fold and a longer text. Its own descent builds no step of a fold, so that the descent still ends.
     private static GeneratedCase? FoldStepCase(
         GeneratedCase current,
         Func<GeneratedCase, NodeVerdict> classify,
         Func<GeneratedCase, GeneratedCase, bool> accepts,
         Func<GeneratedCase, Value?>? rangeValue,
-        Func<GeneratedCase, StepKind>? stepKind,
-        int macros,
-        int length)
+        FoldStepChecks? foldStep)
     {
-        if (stepKind is null)
+        if (foldStep is null)
         {
             return null;
         }
 
-        Func<GeneratedCase, StepKind> kindOfCase = stepKind;
+        Func<GeneratedCase, StepKind> kindOfCase = foldStep.KindOf;
         Value? ValueOfRange(Expr range) => rangeValue?.Invoke(current with { Expression = range });
         if (FoldStep(current.Expression, ValueOfRange, body => kindOfCase(current with { Expression = body })) is not { } step)
         {
@@ -461,13 +556,13 @@ internal static class Minimizer
         }
 
         GeneratedCase instance = current with { Expression = step };
-        if (!IsSmaller(instance, macros, length) || classify(instance) != NodeVerdict.Diverges)
+        if (classify(instance) != NodeVerdict.Diverges)
         {
             return null;
         }
 
-        GeneratedCase reduced = Minimize(instance, classify, accepts, rangeValue, stepKind);
-        return accepts(current, reduced) ? reduced : null;
+        GeneratedCase reduced = Descend(instance, classify, accepts, rangeValue, foldStep: null).Case;
+        return foldStep.Accepts(current, reduced) ? reduced : null;
     }
 
     // The first node below a node that diverges: the first child that does, else the first node that does found by the same

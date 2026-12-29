@@ -10,8 +10,9 @@ using Xunit;
 namespace Great.Parts.Cel.Eng.Tests.Difftest;
 
 // The instance of the step of the fold of map, transformList, transformMapEntry and sortBy (docs/design/eng-difftest.md,
-// "Minimization"): the sum of two lists of one instance of the transform (of the key for sortBy) each, the first that is unknown on
-// both sides and the next that is an error, in which cel-go and the library part. The element of an instance is named by its first letter: u unknown, e error, v value, o another kind.
+// "Minimization"): the sum of two lists in which cel-go and the library part, of the node that made the accumulator unknown — an
+// instance of the transform (of the key for sortBy) or of the predicate — and of the next instance of the transform that is an
+// error. The element of an instance is named by its first letter: u unknown, e error, v value, o another kind.
 public sealed class FoldStepTests
 {
     private const string TransformList = "transformList";
@@ -208,31 +209,6 @@ public sealed class FoldStepTests
                 }));
     }
 
-    // The filter of transformMapEntry (the form of three arguments) selects the elements as the predicate of map does.
-    [Theory]
-    [InlineData("true true", "[(u1)] + [(e1)]")]
-    [InlineData("true false", null)]
-    [InlineData("none true", null)]
-    public static void FoldStep_OfTransformMapEntryWithAFilter_TakesTheSelectedElementsOnly(string answers, string? expected)
-    {
-        ArgumentNullException.ThrowIfNull(answers);
-        string[] flags = answers.Split(' ');
-        Expr filter = new Call(ProfileTables.Greater, [new Ident("v"), new IntLiteral(0, IntegerForm.DecimalDigits)]);
-        Expr macro = new Comprehension(TransformMapEntry, Literal("u1 e1"), "i", [filter, new Ident("v")]) { SecondVariable = "v" };
-
-        Assert.Equal(
-            expected,
-            Step(
-                macro,
-                node => ExprPrinter.Print(node) switch
-                {
-                    "(u1) > 0" => Flag(flags[0]),
-                    "(e1) > 0" => Flag(flags[1]),
-                    _ => null,
-                },
-                KindByName));
-    }
-
     // transformMapEntry over a map has no order that cel-go keeps, so it gives no instance, as map does.
     [Fact]
     public static void FoldStep_OfTransformMapEntryOverAMap_IsNone()
@@ -290,32 +266,55 @@ public sealed class FoldStepTests
         Assert.Null(Step(macro, _ => null, KindByName));
     }
 
-    // The predicate of map selects the elements: an element that it leaves out adds nothing to the fold, and a predicate that gives no
-    // value of bool on the library (an error, unknown parts) makes the step of the element no plain append.
+    // The predicate of map and the filter of transformList and transformMapEntry select the elements and make the accumulator
+    // unknown or an error, after the sum as well: then the sides have one accumulator again and the sum is dropped. The first
+    // letter of an element is what the predicate gives for it: t true, f false, u unknown parts, e an error, n a value that is no
+    // bool, o another kind; the second letter is the kind of its transform.
     [Theory]
-    [InlineData("true true", "[(u1)] + [(e1)]")]
-    [InlineData("true false", null)]
-    [InlineData("false true", null)]
-    [InlineData("true none", null)]
-    [InlineData("none true", null)]
-    public static void FoldStep_OfMapWithAPredicate_TakesTheSelectedElementsOnly(string answers, string? expected)
+    [InlineData("tu te", "[(tu)] + [(te)]")]
+    [InlineData("tu fe te", "[(tu)] + [(te)]")]
+    [InlineData("tu fe", null)]
+    [InlineData("fu te", null)]
+    [InlineData("ee tu te", null)]
+    [InlineData("tu ev te", null)]
+    [InlineData("uv te", "[dyn((uv) > 0)] + [dyn((te))]")]
+    [InlineData("ev uv te", "[dyn((uv) > 0)] + [dyn((te))]")]
+    [InlineData("tv te1 uv te2", "[dyn((uv) > 0)] + [dyn((te2))]")]
+    [InlineData("tu uv te", "[dyn((uv) > 0)] + [dyn((te))]")]
+    [InlineData("uv ev te", null)]
+    [InlineData("uv fe tv", null)]
+    [InlineData("uv te nv", null)]
+    [InlineData("uv te ov", null)]
+    [InlineData("uv te to", null)]
+    [InlineData("tu te uv", null)]
+    [InlineData("tu te ev", null)]
+    [InlineData("tu te uv te2", "[dyn((uv) > 0)] + [dyn((te2))]")]
+    public static void FoldStep_WithAPredicate_FollowsTheAccumulatorOfBothSides(string elements, string? expected)
     {
-        ArgumentNullException.ThrowIfNull(answers);
-        string[] flags = answers.Split(' ');
+        ArgumentNullException.ThrowIfNull(elements);
         Expr predicate = new Call(ProfileTables.Greater, [new Ident("v"), new IntLiteral(0, IntegerForm.DecimalDigits)]);
-        Expr macro = new Comprehension(ProfileTables.MapMacro, Literal("u1 e1"), "v", [predicate, new Ident("v")]);
+        Expr map = new Comprehension(ProfileTables.MapMacro, Literal(elements), "v", [predicate, new Ident("v")]);
+        Expr entry = new Comprehension(TransformMapEntry, Literal(elements), "i", [predicate, new Ident("v")]) { SecondVariable = "v" };
 
-        Assert.Equal(
-            expected,
-            Step(
-                macro,
-                node => ExprPrinter.Print(node) switch
-                {
-                    "(u1) > 0" => Flag(flags[0]),
-                    "(e1) > 0" => Flag(flags[1]),
-                    _ => null,
-                },
-                KindByName));
+        Assert.Equal(expected, Step(map, ByPredicateLetter, ByLetters));
+        Assert.Equal(expected, Step(entry, PredicateOrEntry, ByLetters));
+    }
+
+    // transformMapEntry fails on both sides on a key that an element before it put in and on a value that is no map: the
+    // accumulator is an error from there and no transform makes it unknown. v gives a map whose int key is its digit, w a map
+    // whose uint key is its digit, which is the same key, n a value that is no map.
+    [Theory]
+    [InlineData("v1 v2 u1 e1", "[(u1)] + [(e1)]")]
+    [InlineData("u1 v1 v3 e1", "[(u1)] + [(e1)]")]
+    [InlineData("v1 v1 u1 e1", null)]
+    [InlineData("v1 w1 u1 e1", null)]
+    [InlineData("n1 u1 e1", null)]
+    public static void FoldStep_OfTransformMapEntry_IsNoneWhenAnEntryBeforeTheUnknownCannotBePutIn(string elements, string? expected)
+    {
+        ArgumentNullException.ThrowIfNull(elements);
+        Expr macro = new Comprehension(TransformMapEntry, Literal(elements), "i", [new Ident("v")]) { SecondVariable = "v" };
+
+        Assert.Equal(expected, Step(macro, EntryByName, KindByName));
     }
 
     // ---- The search ----
@@ -323,11 +322,16 @@ public sealed class FoldStepTests
     // The case 2600357 of seed 20261124: dyn([true, bool]).map(v, (v ? x1 : …).getDayOfMonth()) with x1 unknown. The body for true is
     // unknown on both sides and the body for bool is an error on both, so each agrees; cel-go adds the unknown accumulator and the list
     // of the error, and returns the unknown, where the library returns the error. The sum has the signature _+_(unknown, error) we-known,
-    // which the registry knows for every call; with it the case is the sum, without it the case stays the macro.
+    // which the registry knows for every call; with it the case is the sum, without it the case stays the macro. The sum stands for
+    // that one cause: a macro or a sum with a value of the library where cel-go is unknown diverges in another way, and the macro
+    // stays although the signature of its sum is known.
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public static void Macro_WhoseFoldStepDivergesBySignature_IsMinimizedToTheStepOnlyWhenItIsKnown(bool registered)
+    [InlineData(true, false, false)]
+    [InlineData(false, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(true, false, true)]
+    public static void Macro_WhoseFoldStepDivergesBySignature_IsMinimizedToTheStepOnlyWhenItIsKnownAndBothAreAnErrorForUnknown(
+        bool registered, bool macroGivesValue, bool stepGivesValue)
     {
         Expr u1 = new Ident("u1");
         Expr e1 = new Ident("e1");
@@ -337,21 +341,17 @@ public sealed class FoldStepTests
         Expr errorList = new ListLiteral([SignatureTests.Parenthesized(e1)], TrailingComma: false);
         Expr step = new Call(ProfileTables.Add, [unknownList, errorList]);
         SideOutcome error = SideOutcome.EvaluationError("no such overload: _?_:_(type)");
+        SideOutcome value = SideOutcome.Of(SignatureTests.ListOf(SignatureTests.Int(1)));
         (SignatureTests.FakeSide library, SignatureTests.FakeSide oracle) = MapOverUnknownAndError(
             root,
+            macroGivesValue ? value : error,
             range,
             error,
             (unknownList, UnknownX1, UnknownX1),
             (errorList, error, error),
-            (step, error, UnknownX1));
-        DivergenceSearch search = new(library, oracle, new SignatureTests.FakeRecorder(), registered ? KnownSignatures.Of("*(unknown, error) we-known") : KnownSignatures.Of());
+            (step, stepGivesValue ? value : error, UnknownX1));
 
-        Divergence? divergence = search.Check(SignatureTests.RunSeed, SignatureTests.CaseNumber, SignatureTests.Case(root));
-
-        Assert.Equal(registered ? "_+_(unknown, error) we-known" : "comprehension(list) we-known", divergence?.Signature);
-        Assert.Equal(registered ? ExprPrinter.Print(step) : ExprPrinter.Print(root), divergence?.Case.Text);
-        Assert.Equal(registered ? 0 : 1, search.NewSignatures.Count);
-        Assert.Equal(registered ? 1 : 0, search.KnownSignaturesFound.Count);
+        AssertStepOnlyWhenKnown(library, oracle, root, step, registered, replaces: !macroGivesValue && !stepGivesValue);
     }
 
     // An error before the unknown is the result of both sides, so the macro has no step, and its divergence stays its own.
@@ -369,7 +369,7 @@ public sealed class FoldStepTests
                 new ListLiteral([SignatureTests.Parenthesized(u1)], TrailingComma: false),
             ]);
         SideOutcome error = SideOutcome.EvaluationError("no such overload");
-        (SignatureTests.FakeSide library, SignatureTests.FakeSide oracle) = MapOverUnknownAndError(root, range, error, (step, error, UnknownX1));
+        (SignatureTests.FakeSide library, SignatureTests.FakeSide oracle) = MapOverUnknownAndError(root, error, range, error, (step, error, UnknownX1));
         DivergenceSearch search = new(library, oracle, new SignatureTests.FakeRecorder(), KnownSignatures.Of("*(unknown, error) we-known"));
 
         Divergence? divergence = search.Check(SignatureTests.RunSeed, SignatureTests.CaseNumber, SignatureTests.Case(root));
@@ -380,15 +380,120 @@ public sealed class FoldStepTests
         Assert.Single(search.NewSignatures);
     }
 
+    // The cases 527114 of seed 20261201 and 54612 of seed 20261228: dyn([x1, duration(…), …]).map(v, v.exists(w, b1 ? w : true)) and
+    // dyn([b'…', duration(…), …]).map(v, dyn([v + x2, s1]).filter(w, v in v)). The transform holds a macro, so the sum holds it
+    // twice: as many macros as the fold and a longer text. The step is taken all the same when its signature is known.
+    [Theory]
+    [InlineData("exists", true)]
+    [InlineData("exists", false)]
+    [InlineData("filter", true)]
+    [InlineData("filter", false)]
+    public static void Macro_WhoseTransformHoldsAMacro_IsMinimizedToTheStep_ThoughItIsNoSmaller(string inner, bool registered)
+    {
+        Comprehension Transform(Expr element) => inner == "exists"
+            ? new Comprehension("exists", element, "w", [new Call(ProfileTables.Conditional, [new Ident("b1"), new Ident("w"), new BoolLiteral(true)])])
+            : new Comprehension(
+                ProfileTables.Filter,
+                new Call(ProfileTables.Dyn, [new ListLiteral([new Call(ProfileTables.Add, [element, new Ident("x2")]), new Ident("s1")], TrailingComma: false)]),
+                "w",
+                [new Call(ProfileTables.In, [element, element])]);
+
+        Expr first = new Ident("x1");
+        Expr second = new Call("duration", [SignatureTests.Quoted("72μs")]);
+        Expr range = new Call(ProfileTables.Dyn, [new ListLiteral([first, second], TrailingComma: false)]);
+        Expr root = new Comprehension(ProfileTables.MapMacro, range, "v", [Transform(new Ident("v"))]);
+        Expr unknownBody = Transform(new Call(ProfileTables.Dyn, [first]));
+        Expr errorBody = Transform(new Call(ProfileTables.Dyn, [second]));
+        Expr unknownList = new ListLiteral([unknownBody], TrailingComma: false);
+        Expr errorList = new ListLiteral([errorBody], TrailingComma: false);
+        Expr step = new Call(ProfileTables.Add, [unknownList, errorList]);
+        SideOutcome error = SideOutcome.EvaluationError("value of type 'duration' cannot be the range of a comprehension");
+        (SignatureTests.FakeSide library, SignatureTests.FakeSide oracle) = MapOverUnknownAndError(
+            root,
+            error,
+            range,
+            error,
+            (unknownBody, UnknownX1, UnknownX1),
+            (errorBody, error, error),
+            (unknownList, UnknownX1, UnknownX1),
+            (errorList, error, error),
+            (step, error, UnknownX1));
+
+        Assert.Equal(Minimizer.MacroNodes(root), Minimizer.MacroNodes(step));
+        Assert.True(ExprPrinter.Print(step).Length > ExprPrinter.Print(root).Length);
+        AssertStepOnlyWhenKnown(library, oracle, root, step, registered);
+    }
+
+    // The case 121175 of seed 20261227: lx.map(v, v || … || (b2 ? x1.a : …), timestamp('…')) with b2 unknown. The predicate is
+    // unknown for one element, which makes the accumulator unknown, and true for the next, whose transform is an error. The sum is
+    // that of the predicate and the transform, both in dyn().
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public static void Macro_WhosePredicateIsUnknownBeforeAnErrorTransform_IsMinimizedToTheStepOnlyWhenItIsKnown(bool registered)
+    {
+        static Call Predicate(Expr element) => new(
+            ProfileTables.LogicalOr,
+            [element, new Call(ProfileTables.Conditional, [new Ident("b2"), new Select(new Ident("x1"), "a"), new BoolLiteral(false)])]);
+
+        Expr range = new Ident("lx");
+        Expr transform = new Call("timestamp", [SignatureTests.Quoted("x")]);
+        Expr root = new Comprehension(ProfileTables.MapMacro, range, "v", [Predicate(new Ident("v")), transform]);
+        Expr unknownPredicate = Predicate(SignatureTests.Index(range, 0));
+        Expr truePredicate = Predicate(SignatureTests.Index(range, 1));
+        Expr unknownOperand = new Call(ProfileTables.Dyn, [unknownPredicate]);
+        Expr errorOperand = new Call(ProfileTables.Dyn, [transform]);
+        Expr unknownList = new ListLiteral([unknownOperand], TrailingComma: false);
+        Expr errorList = new ListLiteral([errorOperand], TrailingComma: false);
+        Expr step = new Call(ProfileTables.Add, [unknownList, errorList]);
+        SideOutcome error = SideOutcome.EvaluationError("invalid argument to 'timestamp'");
+        SideOutcome selected = SideOutcome.Of(new Value { BoolValue = true });
+        (SignatureTests.FakeSide library, SignatureTests.FakeSide oracle) = MapOverUnknownAndError(
+            root,
+            error,
+            range,
+            error,
+            (unknownPredicate, UnknownX1, UnknownX1),
+            (truePredicate, selected, selected),
+            (transform, error, error),
+            (unknownOperand, UnknownX1, UnknownX1),
+            (errorOperand, error, error),
+            (unknownList, UnknownX1, UnknownX1),
+            (errorList, error, error),
+            (step, error, UnknownX1));
+
+        AssertStepOnlyWhenKnown(library, oracle, root, step, registered);
+    }
+
     // ---- Helpers ----
 
     // The outcome of the unknown x1, the same on both sides.
     private static readonly SideOutcome UnknownX1 = SideOutcome.Unknown([new UnknownAttribute("x1", [])]);
 
-    // The sides of a map over a list of the unknown u1 and the error e1: the macro is the error on the library and the unknown on
-    // cel-go, the range gives two elements, the body of each element agrees, and the rest are the outcomes of the step and its parts.
+    // The search of a map with the row of the registry, when registered, and without it: the case is minimized to the step when the
+    // signature of the step is known and the step may replace the macro, and stays the macro otherwise. The step is built and
+    // asked for in every case.
+    private static void AssertStepOnlyWhenKnown(
+        SignatureTests.FakeSide library, SignatureTests.FakeSide oracle, Expr root, Expr step, bool registered, bool replaces = true)
+    {
+        bool minimized = registered && replaces;
+        DivergenceSearch search = new(library, oracle, new SignatureTests.FakeRecorder(), registered ? KnownSignatures.Of("*(unknown, error) we-known") : KnownSignatures.Of());
+
+        Divergence? divergence = search.Check(SignatureTests.RunSeed, SignatureTests.CaseNumber, SignatureTests.Case(root));
+
+        Assert.Equal(minimized ? "_+_(unknown, error) we-known" : "comprehension(list) we-known", divergence?.Signature);
+        Assert.Equal(minimized ? ExprPrinter.Print(step) : ExprPrinter.Print(root), divergence?.Case.Text);
+        Assert.Equal(minimized ? 0 : 1, search.NewSignatures.Count);
+        Assert.Equal(minimized ? 1 : 0, search.KnownSignaturesFound.Count);
+        Assert.Contains(ExprPrinter.Print(step), library.Evaluated);
+    }
+
+    // The sides of a map over a list of two elements: the macro is the given outcome on the library and the unknown on cel-go,
+    // the range gives two elements, the bodies of the unknown u1 and the error e1 agree, and the rest are the outcomes that a test
+    // gives, those of the step and its parts.
     private static (SignatureTests.FakeSide Library, SignatureTests.FakeSide Oracle) MapOverUnknownAndError(
         Expr root,
+        SideOutcome macroOnLibrary,
         Expr range,
         SideOutcome error,
         params (Expr Node, SideOutcome Library, SideOutcome Oracle)[] step)
@@ -396,7 +501,7 @@ public sealed class FoldStepTests
         SideOutcome elements = SideOutcome.Of(SignatureTests.ListOf(SignatureTests.Int(1), SignatureTests.Int(2)));
         return SignatureTests.Sides(
         [
-            (root, error, UnknownX1),
+            (root, macroOnLibrary, UnknownX1),
             (range, elements, elements),
             (SignatureTests.Parenthesized(new Ident("u1")), UnknownX1, UnknownX1),
             (SignatureTests.Parenthesized(new Ident("e1")), error, error),
@@ -412,20 +517,68 @@ public sealed class FoldStepTests
     private static ListLiteral Literal(string names) =>
         new([.. names.Split(' ').Select(name => (Expr)new Ident(name))], TrailingComma: false);
 
-    // The kind of an instance by the first letter of its element: u unknown, e error, v value, any other letter another kind.
+    // The kind of an instance by the first letter of its element: u unknown, e error, v, w and n value, any other letter another
+    // kind.
     private static StepKind KindByName(Expr node) => ExprPrinter.Print(node).Replace("dyn(", string.Empty, StringComparison.Ordinal).TrimStart('(')[0] switch
     {
         'u' => StepKind.Unknown,
         'e' => StepKind.Error,
-        'v' => StepKind.Value,
+        'v' or 'w' or 'n' => StepKind.Value,
         _ => StepKind.Other,
     };
 
-    // The value of a predicate that the library gives: true, false, or none for an error or unknown parts.
-    private static Value? Flag(string answer) => answer switch
+    // The first letter of the element that a predicate reads, as in "(uv) > 0".
+    private static char PredicateLetter(Expr node) => ExprPrinter.Print(node).TrimStart('(')[0];
+
+    // The value that the library gives for a predicate: a bool, a value that is no bool, or none.
+    private static Value? ByPredicateLetter(Expr node) => PredicateLetter(node) switch
     {
-        "true" => new Value { BoolValue = true },
-        "false" => new Value { BoolValue = false },
+        't' => new Value { BoolValue = true },
+        'f' => new Value { BoolValue = false },
+        'n' => SignatureTests.Int(1),
         _ => null,
     };
+
+    // The value that the library gives for a predicate, and for a transform of transformMapEntry a map with a key of its own.
+    private static Value? PredicateOrEntry(Expr node) =>
+        node is Call { Function: ProfileTables.Greater }
+            ? ByPredicateLetter(node)
+            : SignatureTests.Map((SignatureTests.Str(ExprPrinter.Print(node)), SignatureTests.Int(0)));
+
+    // The value of a transform of transformMapEntry by its name, as in "(v1)": a map whose key is the digit, an int for v and a
+    // uint for w, or for n a value that is no map.
+    private static Value? EntryByName(Expr node)
+    {
+        string name = ExprPrinter.Print(node).Trim('(', ')');
+        int digit = name[1] - '0';
+        return name[0] switch
+        {
+            'v' => SignatureTests.Map((SignatureTests.Int(digit), SignatureTests.Int(0))),
+            'w' => SignatureTests.Map((new Value { Uint64Value = (ulong)digit }, SignatureTests.Int(0))),
+            _ => SignatureTests.Int(digit),
+        };
+    }
+
+    // The kind of an instance: of a predicate, the comparison, by the first letter of its element; of a transform by the second.
+    private static StepKind ByLetters(Expr node)
+    {
+        if (node is Call { Function: ProfileTables.Greater })
+        {
+            return PredicateLetter(node) switch
+            {
+                't' or 'f' or 'n' => StepKind.Value,
+                'u' => StepKind.Unknown,
+                'e' => StepKind.Error,
+                _ => StepKind.Other,
+            };
+        }
+
+        return ExprPrinter.Print(node).TrimStart('(')[1] switch
+        {
+            'u' => StepKind.Unknown,
+            'e' => StepKind.Error,
+            'v' => StepKind.Value,
+            _ => StepKind.Other,
+        };
+    }
 }

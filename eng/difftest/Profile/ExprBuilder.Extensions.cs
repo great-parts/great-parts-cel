@@ -863,7 +863,7 @@ internal sealed partial class ExprBuilder
     internal IReadOnlySet<string> JsonVariables => jsonVariables;
 
     // The value of json.encode: a string that it escapes one time in four, otherwise a value of any type of the profile, among them
-    // the values it refuses: NaN, an infinity, a type. A map of two entries or more is never in it, at any depth: cel-go v0.33.4
+    // the values it refuses: NaN, an infinity, a type. A map of two entries or more is never in it, at any depth: cel-go v0.33.5
     // writes the entries of a map in the order of a Go map, which is random, so the answer to such a map is not the same from one
     // run to the next, and the minimization, which evaluates a child more than once, would stop at an ancestor with a signature
     // that no seed reproduces (the known differences json_encode_dyn(map) value-mismatch and we-error). An argument that has one

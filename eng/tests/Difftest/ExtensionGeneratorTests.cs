@@ -230,7 +230,7 @@ public sealed class ExtensionGeneratorTests
         Assert.Contains(formatting, generated => generated.Bindings.TryGetValue("lx", out Value? lx) && BytesIn(lx).Any());
     }
 
-    // cel-go v0.33.4 writes the entries of a map for json.encode in the order of a Go map, which is random, so an argument with a map of
+    // cel-go v0.33.5 writes the entries of a map for json.encode in the order of a Go map, which is random, so an argument with a map of
     // two entries or more would give an answer that changes from run to run, and the minimization, which evaluates a child more than
     // once, would stop at an ancestor with a signature that no seed reproduces. The argument holds no such map at any depth: a literal
     // has 0 or 1 entries, a two-variable macro makes a map only over a range of at most one element, and a variable of the manifest that

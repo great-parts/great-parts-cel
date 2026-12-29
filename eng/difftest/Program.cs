@@ -267,7 +267,7 @@ internal static class Program
 
     /// <summary>
     /// The journal line, the last line of a run: only numbers, so the public log of the nightly workflow shows no case.
-    /// <c>difftest seed=20261104 commit=9f8e7d6c oracle=0.33.4 cases=412345 signatures new=1 (S1=1, S2=0) known=0 new-cases=1207</c>.
+    /// <c>difftest seed=20261104 commit=9f8e7d6c oracle=0.33.5 cases=412345 signatures new=1 (S1=1, S2=0) known=0 new-cases=1207</c>.
     /// The cases whose minimized case agrees when it is run again follow, only when there are any, each as its number and the side
     /// that varied when the case was run again, <c>library</c>, <c>oracle</c>, <c>both</c> or <c>none</c>:
     /// <c>… new-cases=1207 unstable-cases=653185:oracle</c>.

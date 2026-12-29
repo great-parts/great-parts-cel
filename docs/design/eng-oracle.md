@@ -7,7 +7,7 @@
 | Item | Value |
 | :- | :- |
 | Path | `eng/oracle/`, not part of the .NET solution |
-| `go.mod` | `module github.com/great-parts/great-parts-cel/eng/oracle`; `go 1.27.4`, the version of Go of the oracle ([Version of Go](#version-of-go)); requires `cel.dev/cel-go` v0.33.4, `cel.dev/expr` v0.25.1 and `google.golang.org/protobuf` v1.36.10 — the last two at the versions that cel-go v0.33.4 itself requires; `go.sum` is committed |
+| `go.mod` | `module github.com/great-parts/great-parts-cel/eng/oracle`; `go 1.27.4`, the version of Go of the oracle ([Version of Go](#version-of-go)); requires `cel.dev/cel-go` v0.33.5, `cel.dev/expr` v0.25.1 and `google.golang.org/protobuf` v1.36.10 — the last two at the versions that cel-go v0.33.5 itself requires; `go.sum` is committed |
 | Direct imports | `cel.dev/cel-go/cel`, `cel.dev/cel-go/common/env`, `cel.dev/cel-go/common/types`, `cel.dev/cel-go/ext`; `cel.dev/expr` and `cel.dev/expr/conformance/...` for `Value` and `SimpleTest`; `google.golang.org/protobuf/encoding/protojson` and `prototext`; `google.golang.org/genproto/googleapis/api/expr/v1alpha1` for the message `CheckedExpr` of the request `checked` (a direct requirement since then, at the version and with the `go.sum` lines it had as a requirement of cel-go); the Go standard library |
 | Tests | none in Go: the oracle is checked by the steps of the launcher and by every run; the comparison is tested on the .NET side with fake sides, see [eng-difftest.md](eng-difftest.md#tests) |
 
@@ -59,7 +59,7 @@ The oracle takes time zones only from `zoneinfo.zip` of the pinned Go: it refuse
 After the environment is built, `serve` writes one handshake line and then answers requests: one JSON object per line on standard input, one per line on standard output, UTF-8, in order. The end of standard input ends the process with exit code 0.
 
 ```text
-{"oracle":"cel.dev/cel-go v0.33.4","go":"go1.27.4"}
+{"oracle":"cel.dev/cel-go v0.33.5","go":"go1.27.4"}
 {"id":7,"op":"eval","expr":"x1 + 1","bindings":{"x1":{"int64Value":"41"}}}
 {"id":7,"outcome":"value","value":{"int64Value":"42"}}
 ```

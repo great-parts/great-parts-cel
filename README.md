@@ -81,7 +81,7 @@ Console.WriteLine(program.Evaluate(new CelBindings().Add("x", -5L)).GetValueOrTh
 
 ## Conformance
 
-The library runs the conformance suite of [cel-spec](https://github.com/cel-expr/cel-spec) on every platform and every target it supports. The page [Conformance](docs/conformance.md) has the share of the cases that pass with its date, the commit of cel-spec and a link to the report of the run, the skip list with the reasons, and the result of the last run on the master branch of cel-spec with the same data.
+The library runs the conformance suite of [cel-spec](https://github.com/cel-expr/cel-spec) on every platform and every target it supports. The page [Conformance](docs/conformance.md) has the share of the cases that pass with its date, the commit of cel-spec and a link to the report of the run, the skip list with the reasons, and the result of the last run on the latest test data of CEL.
 
 ## Where the packages come from
 

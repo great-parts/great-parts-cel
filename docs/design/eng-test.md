@@ -43,6 +43,7 @@ The service `min-sdk` is the second exception: building `eng/run` needs the SDK 
 | `sdk-min` | `mcr.microsoft.com/dotnet/sdk:10.0.404`, the oldest supported .NET 10 SDK | `/repo` and `/git` registered as safe directories of `git` |
 
 - Tags are exact versions; floating tags such as `latest` are not used. The SDK tag of `sdk` changes together with `global.json`, the tag of `sdk-min` together with `eng/min-sdk/global.json`.
+- `global.json` names the one SDK of the build with `rollForward: disable`: the SDK adds implicit packages to the lock files (`Microsoft.NET.ILLink.Tasks`, `Microsoft.DotNet.ILCompiler`) in the versions that it carries, so with a floating SDK a new patch release breaks `dotnet restore --locked-mode` without a change in the repository. A new SDK is a commit of its own: `global.json`, the tags and digests of `sdk` and `sdk-aot` and every lock file together. In the workflows `actions/setup-dotnet` installs exactly that SDK from `global.json`; the SDK 10.0.x that it installs besides is not used to build and only brings the .NET 10 runtime, whose newest patch the tests of `net10.0` run on.
 - The .NET 10 runtime runs the tests and examples for `net10.0` and the mutation tool; the ASP.NET Core 10 shared framework runs the tests of the ASP.NET Core package for `net10.0`.
 - `git` comes with the SDK image; the safe directory entries avoid its ownership error for files of another host user.
 

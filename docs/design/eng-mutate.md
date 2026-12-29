@@ -4,7 +4,7 @@
 
 ## Tool and settings
 
-- Stryker.NET 5.1.0, the package `dotnet-stryker`, is a local tool in `.config/dotnet-tools.json`; `dotnet tool restore` installs it. It runs on the .NET 10 runtime of the image. Observations below that name version 5.0.0 were made before the update and are checked again by the first run of the parts on 5.1.0.
+- Stryker.NET 5.2.0, the package `dotnet-stryker`, is a local tool in `.config/dotnet-tools.json`; `dotnet tool restore` installs it. It runs on the .NET 10 runtime of the image. Observations below that name version 5.0.0 or 5.1.0 were made before the update and are checked again by the first run of the parts on 5.2.0.
 - The settings are in `stryker-config.json` in the repository root:
 
 | Setting | Value | Why |

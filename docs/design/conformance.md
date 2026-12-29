@@ -8,7 +8,7 @@
 | :- | :- |
 | Project | `tests/Great.Parts.Cel.Conformance/Great.Parts.Cel.Conformance.csproj`, a test project, see [tests.md](tests.md) |
 | Targets, modes | `net10.0`, `net11.0`; JIT and Native AOT |
-| Packages | `xunit.v3.aot` 4.0.3; `Google.Protobuf` 3.36.2; `Grpc.Tools` 2.85.0 with `GrpcServices="None"` |
+| Packages | `xunit.v3.aot` 4.0.4; `Google.Protobuf` 3.36.2; `Grpc.Tools` 2.86.0 with `GrpcServices="None"` |
 | References | `src/Great.Parts.Cel`, which grants it `InternalsVisibleTo`; `src/Great.Parts.Cel.Protobuf` for the test messages; `src/Great.Parts.Cel.Policy` for the CEL Policy suite, which grants it `InternalsVisibleTo` too; `src/Great.Parts.Cel.Filtering` for the corpus of filters; `eng/findings` for `EngCodes` and `Finding`, see [eng-checks.md](eng-checks.md#one-source-of-the-eng-codes) |
 | Data | `tests/cel-spec/`, `tests/cel-policy/`, `tests/filtering/` and the files of `CelSpec/`, `CelPolicy/`, `Regression/` and `Synthetic/` |
 
@@ -189,14 +189,14 @@ AIP-160 has no official test suite, so the runner has the corpus of the filterin
 
 ## Run on master
 
-`.github/workflows/conformance-master.yml` runs the cel-spec suite on the last commit of the master branch of `cel-expr/cel-spec`, so a change in the test data shows up before the pinned commit moves. It runs every night (02:47 UTC) and by hand, on `main` only, in one cell: JIT, `linux-x64`, `net11.0`, on `ubuntu-latest`.
+`.github/workflows/conformance-master.yml` runs the cel-spec suite on the last commit of the `main` branch of `cel-expr/cel-conformance`, the repository of the test data of CEL, with the protos of the language of the last commit of the `master` branch of `cel-expr/cel-spec`, so a change in the test data shows up before the pinned commit moves. The test data and the protos of the test messages were moved from `cel-spec` to `cel-conformance` (cel-spec commit `5c3f473`, 2026-12-01); the protos of the language and `doc/langdef.md` stay in `cel-spec`. It runs every night (02:47 UTC) and by hand, on `main` only, in one cell: JIT, `linux-x64`, `net11.0`, on `ubuntu-latest`.
 
-1. The workflow clones the last commit of master without its history and replaces the data of `tests/cel-spec/` in its workspace, file for file as [Data and build](#data-and-build) lists it: `tests/simple/testdata`, the `.proto` files, `doc/langdef.md`, `LICENSE`, and `COMMIT`, which then holds the full SHA of the master commit.
+1. The workflow clones the two repositories without their history and replaces the data of `tests/cel-spec/` in its workspace, file for file as [Data and build](#data-and-build) lists it. From `cel-conformance`: `tests/simple/testdata`, the `.proto` files under `proto/` (the test messages and the suite format), `LICENSE`, and `COMMIT`, which then holds the full SHA of the `cel-conformance` commit. From `cel-spec`: the `.proto` files of the language under `proto/` and `doc/langdef.md`. The other directories of `cel-conformance` (`tests/env`) are not data of the suite.
 2. It replaces `CelSpec/skips.md` with its table without entries. The skip list belongs to the pinned commit; so a case of master that fails is `ENG801`, and no entry gives `ENG802` or `ENG804`. The regression corpus and its list are not run.
 3. It restores in the locked mode, builds `tests/Great.Parts.Cel.Conformance` for `net11.0` and runs only `CelSpecSuiteTests.AllCases_PassOrAreSkipped` of the built test assembly.
-4. Nothing of the replaced files is committed or pushed: they exist only in the workspace of the run. `.github/scripts/conformance-report.mjs` turns the log of the suite and `tests/cel-spec/COMMIT` into the report of the run, and the job `publish`, the only one with `contents: write`, commits it to the branch `reports` ([eng-release.md](eng-release.md#reports-of-the-runs)). The job runs when the suite gave its summary line; a case that fails does not stop it.
+4. Nothing of the replaced files is committed or pushed: they exist only in the workspace of the run. `.github/scripts/conformance-report.mjs` turns the log of the suite, `tests/cel-spec/COMMIT` and the commit of `cel-spec` into the report of the run, which names both commits, and the job `publish`, the only one with `contents: write`, commits it to the branch `reports` ([eng-release.md](eng-release.md#reports-of-the-runs)). The job runs when the suite gave its summary line; a case that fails does not stop it.
 
-The result is the summary line of the suite with `master` after `cel-spec`, in the step summary and the log, with the lines of the failed cases (the first 200 in the summary, all in the log):
+The result is the summary line of the suite with `master` after `cel-spec`, its SHA being that of the `cel-conformance` commit, in the step summary and the log, with the lines of the failed cases (the first 200 in the summary, all in the log):
 
 ```text
 cel-spec master 1f2e3d4: 2601/2614 passed, 2026-11-05 (jit, linux-x64, net11.0)

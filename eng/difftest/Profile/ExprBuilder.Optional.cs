@@ -640,7 +640,7 @@ internal sealed partial class ExprBuilder
             (d, b) => OptionalOperand(d, b, null, !free, held));
     }
 
-    // type(o) == optional_type, and now and then dyn(type(o)) == another type identifier, in either order. cel-go v0.33.4 types type(o)
+    // type(o) == optional_type, and now and then dyn(type(o)) == another type identifier, in either order. cel-go v0.33.5 types type(o)
     // as type(optional_type(V)), with V free when o is optional.none() or holds [] or {}, and its checker then refuses type(o) beside a
     // type other than optional_type (TypeOf in ExprBuilder.cs); dyn() makes the comparison type-check and keeps the value. Beside
     // optional_type, which is type(optional_type(dyn)), type(o) type-checks as it is. The optional stays the operand of type(), the only
