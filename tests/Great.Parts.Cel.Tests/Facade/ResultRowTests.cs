@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Great.Parts.Cel.Declarations;
 using Great.Parts.Cel.Diagnostics;
 using Great.Parts.Cel.Types;
 using Great.Parts.Cel.Values;
@@ -20,6 +21,10 @@ public sealed class ResultRowTests
         .AddVariable("li", CelType.ListOf(CelType.Int))
         .AddVariable("ld", CelType.ListOf(CelType.Dyn))
         .AddVariable("m", CelType.MapOf(CelType.String, CelType.Int))
+        .AddFunction(new CelFunctionDecl(
+            "like",
+            CelOverloadDecl.Global("like_any", [CelType.TypeParameter("A"), CelType.Dyn], CelType.TypeParameter("A"))))
+        .AddFunctionImplementation("like_any", arguments => arguments[1])
         .Build()
         .GetEnvironmentOrThrow();
 
@@ -115,14 +120,15 @@ public sealed class ResultRowTests
         Assert.Equal("result of type 'list' cannot be converted to .NET type '" + typeof(IReadOnlyList<long>) + "'", error.Message);
     }
 
-    // li + d has the type list(int), but d holds strings: the check before the lazy view names the element.
+    // like(A, dyn) -> A gives its second argument the type of its first: like(li, d) has the type list(int), but d holds
+    // strings, and the check before the lazy view names the element.
     [Fact]
     public void ValueThatDoesNotFitTheStaticType_IsResultConversionBeforeTheView()
     {
         var bindings = new CelBindings()
             .Add("li", CelList.Create(CelValue.FromInt64(1)))
             .Add("d", CelList.Create(CelValue.FromString("a")));
-        CelError error = Assert.Single(Environment.Compile<IReadOnlyList<long>>("li + d").GetProgramOrThrow().Evaluate(bindings, cancellationToken: TestContext.Current.CancellationToken).Errors);
+        CelError error = Assert.Single(Environment.Compile<IReadOnlyList<long>>("like(li, d)").GetProgramOrThrow().Evaluate(bindings, cancellationToken: TestContext.Current.CancellationToken).Errors);
 
         Assert.Equal("result of type 'list(string)' cannot be converted to .NET type '" + typeof(IReadOnlyList<long>) + "'", error.Message);
     }

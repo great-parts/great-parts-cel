@@ -1,4 +1,5 @@
 using System.Threading;
+using Great.Parts.Cel.Tests.Evaluation;
 using Great.Parts.Cel.Types;
 using Great.Parts.Cel.Values;
 using Xunit;
@@ -8,13 +9,14 @@ namespace Great.Parts.Cel.Tests.Checking;
 // The type parameters of an overload when a value of dyn or Any stands where a parameterized type is expected: they are dyn
 // and are not inferred from the other arguments, and a join that is already dyn does not bind a bound type parameter again
 // (docs/design/types.md, "Assignability"; docs/design/checking.md, "Overload candidates"). The variable msg.single_any is of
-// the type Any.
+// the type Any, which a type source has to describe.
 [Trait("Requirement", "+R-10")]
 [Trait("Requirement", "F-1")]
 public sealed class DynTypeParameterTests
 {
     private readonly CelEnvironment environment = new CelEnvironmentBuilder(CelStandardLibrary.V1)
         .AddExtension(CelExtensions.Optional(2))
+        .AddTypes(new ObjectSamples.SampleProvider("known", [MessageSamples.KnownAny()], []))
         .AddVariable("msg.single_any", CelType.Any)
         .Build()
         .GetEnvironmentOrThrow();
