@@ -1,18 +1,18 @@
 {
   "schema": 1,
   "kind": "conformance-master",
-  "generatedAtUtc": "2026-12-30T09:58:00Z",
+  "generatedAtUtc": "2026-12-31T09:54:09Z",
   "celSpecRepository": "cel-expr/cel-conformance",
   "celSpecCommit": "20cde099473f1556c341b0e82068d23bcd4618e9",
   "celSpecLanguageRepository": "cel-expr/cel-spec",
   "celSpecLanguageCommit": "18643d305660e8db1c6f13d6d176c33b5241edda",
   "greatPartsCelCommit": "ea003a9ab4ea6907c7e8f913df4c042553346f02",
   "cell": "jit, linux-x64, net11.0",
-  "runDate": "2026-12-30",
+  "runDate": "2026-12-31",
   "passed": 2851,
   "total": 2923,
   "failed": 72,
-  "summary": "cel-spec master 20cde09: 2851/2923 passed, 2026-12-30 (jit, linux-x64, net11.0)",
+  "summary": "cel-spec master 20cde09: 2851/2923 passed, 2026-12-31 (jit, linux-x64, net11.0)",
   "failedCasesReported": 72,
   "failures": [
     "tests/cel-spec/tests/simple/testdata/network_ext.textproto(103,3): error ENG801: case 'network_ext/ip_type/is_ip_cidr_compile_error' failed: check failed: 'found no matching overload for \\'isIP\\' applied to \\'(net.CIDR)\\'' (jit, linux-x64, net11.0)",
@@ -89,9 +89,9 @@
     "tests/cel-spec/tests/simple/testdata/wrappers.textproto(498,3): error ENG801: case 'wrappers/timestamp/negative_seconds_negative_nanos' failed: check failed: '\\'google.protobuf.Timestamp\\' is not a type' (jit, linux-x64, net11.0)"
   ],
   "run": {
-    "id": 52725777342,
+    "id": 52943175443,
     "attempt": 1,
     "event": "schedule",
-    "url": "https://github.com/great-parts/great-parts-cel/actions/runs/52725777342"
+    "url": "https://github.com/great-parts/great-parts-cel/actions/runs/52943175443"
   }
 }
