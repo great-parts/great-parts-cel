@@ -1,16 +1,16 @@
 {
   "schema": 1,
   "kind": "conformance-master-policy",
-  "generatedAtUtc": "2027-01-01T10:19:47Z",
+  "generatedAtUtc": "2027-01-02T09:39:44Z",
   "celPolicyRepository": "cel-expr/cel-policy",
   "celPolicyCommit": "c9096805335aac458c113c4450cf86602e7fd81f",
   "greatPartsCelCommit": "ea003a9ab4ea6907c7e8f913df4c042553346f02",
   "cell": "jit, linux-x64, net11.0",
-  "runDate": "2027-01-01",
+  "runDate": "2027-01-02",
   "passed": 90,
   "total": 96,
   "failed": 6,
-  "summary": "cel-policy master c909680: 90/96 passed, 2027-01-01 (jit, linux-x64, net11.0)",
+  "summary": "cel-policy master c909680: 90/96 passed, 2027-01-02 (jit, linux-x64, net11.0)",
   "failedCasesReported": 6,
   "failures": [
     "tests/cel-policy/compile_errors/aggregate_false_condition/tests.yaml(20,11): error ENG801: case 'compile_errors/aggregate_false_condition/compile/false_condition' failed: no error contains 'condition is always false'; the errors are 'Condition is always false' (jit, linux-x64, net11.0)",
@@ -21,9 +21,9 @@
     "tests/cel-policy/k8s/tests.yaml(19,15): error ENG801: case 'k8s/invalid/restricted_container' failed: the policy does not compile: 'unsupported policy tag: kind'; 'unsupported policy tag: metadata'; 'unsupported policy tag: spec' (jit, linux-x64, net11.0)"
   ],
   "run": {
-    "id": 53124613151,
+    "id": 53279495607,
     "attempt": 1,
     "event": "schedule",
-    "url": "https://github.com/great-parts/great-parts-cel/actions/runs/53124613151"
+    "url": "https://github.com/great-parts/great-parts-cel/actions/runs/53279495607"
   }
 }
